@@ -1,0 +1,3455 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSL - Plannification</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --p:hsl(0,72%,51%);--pd:hsl(0,72%,40%);--s:hsl(0,60%,58%);--a:hsl(0,80%,65%);
+  --ok:#10b981;--err:#ef4444;--warn:#f59e0b;--info:#3b82f6;
+  --bg:#09090b;--card:rgba(24,24,27,0.8);--inp:#18181b;
+  --fg:#fafafa;--muted:#a1a1aa;--brd:rgba(255,255,255,0.08);
+  --glass:rgba(255,255,255,0.03);
+  --glow:0 0 20px rgba(220,38,38,0.15);
+  --radius:10px;
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--fg);
+  min-height:100vh;
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(220,38,38,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(220,38,38,0.04) 0%, transparent 60%);
+}
+
+/*  LAYOUT DASHBOARD  */
+.dashboard{display:flex;min-height:100vh}
+.sidebar{background:linear-gradient(180deg,#0c0c0e 0%,#1a0a0a 100%);
+  border-right:1px solid var(--brd);padding:1.25rem;display:flex;flex-direction:column;
+  position:fixed;top:0;left:0;bottom:0;width:220px;z-index:100;overflow-y:auto}
+.main-content{padding:1.5rem 2rem;overflow-y:auto;height:100vh;margin-left:220px;
+  flex:1;width:calc(100% - 220px)}
+
+/*  HEADER  */
+.header{margin-bottom:1.5rem}
+.logo{display:flex;align-items:center;gap:0.75rem;margin-bottom:1.5rem;padding-bottom:1.25rem;
+  border-bottom:1px solid var(--brd)}
+.logo-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;overflow:hidden;flex-shrink:0}
+.logo-icon img{width:100%;height:100%;object-fit:contain}
+.logo-text h1{font-size:1.1rem;font-weight:800;letter-spacing:-0.5px;line-height:1.2}
+.logo-text p{font-size:0.65rem;color:var(--muted);font-family:'JetBrains Mono',monospace;
+  text-transform:uppercase;letter-spacing:1.5px}
+
+/*  NAVIGATION  */
+.nav{display:flex;flex-direction:column;gap:0.25rem;flex:1}
+.nav-item{
+  padding:0.7rem 0.9rem;background:transparent;border:none;color:var(--muted);
+  cursor:pointer;font-family:'Inter',sans-serif;font-size:0.82rem;font-weight:500;
+  border-radius:var(--radius);text-align:left;transition:all .2s;
+  display:flex;align-items:center;gap:0.7rem
+}
+.nav-item:hover{background:rgba(220,38,38,0.08);color:var(--fg)}
+.nav-item.active{background:var(--p);color:#fff;box-shadow:var(--glow)}
+.nav-item i{width:18px;text-align:center;font-size:0.85rem}
+
+/*  CONTENT SECTIONS  */
+.section{display:none}
+.section.active{display:block;animation:fadein .35s ease-out}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/*  CARDS  */
+.card{background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--brd);border-radius:var(--radius);
+  padding:1.25rem;margin-bottom:1.25rem;position:relative;overflow:hidden;
+  transition:border-color .2s,box-shadow .2s}
+.card:hover{border-color:rgba(220,38,38,0.15);box-shadow:0 0 30px rgba(220,38,38,0.05)}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--p),transparent 80%);opacity:0.6}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.card-title{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:0.6rem}
+.card-icon{font-size:1.1rem;color:var(--p)}
+
+/*  STEPS  */
+.steps{display:flex;align-items:center;gap:0.75rem;margin-bottom:1.5rem;padding:0.75rem;
+  background:var(--card);backdrop-filter:blur(12px);
+  border-radius:var(--radius);border:1px solid var(--brd)}
+.step{flex:1;display:flex;align-items:center;gap:0.6rem;padding:0.6rem 0.8rem;
+  border-radius:8px;transition:all .3s;border:1px solid transparent}
+.step.active{background:rgba(220,38,38,0.08);border-color:var(--p)}
+.step.completed{background:rgba(16,185,129,0.08);border-color:var(--ok)}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--inp);
+  display:flex;align-items:center;justify-content:center;font-weight:700;
+  font-size:0.78rem;font-family:'JetBrains Mono',monospace;transition:all .3s}
+.step.active .step-num{background:var(--p);color:#fff;box-shadow:0 0 12px rgba(220,38,38,0.3)}
+.step.completed .step-num{background:var(--ok);color:#fff}
+.step-text{font-size:0.78rem;color:var(--muted);font-weight:500}
+.step.active .step-text{color:var(--fg)}
+
+/*  FORM  */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+.fg{display:flex;flex-direction:column;gap:0.4rem}
+label{font-weight:600;color:var(--muted);font-size:0.68rem;text-transform:uppercase;
+  letter-spacing:1.2px;font-family:'JetBrains Mono',monospace}
+input,select,textarea{
+  padding:0.55rem 0.75rem;height:36px;background:var(--inp);border:1px solid var(--brd);
+  color:var(--fg);font-size:0.82rem;font-family:'Inter',sans-serif;
+  border-radius:8px;transition:all .2s
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p);
+  box-shadow:0 0 0 3px rgba(220,38,38,0.1)}
+input[type=file]{cursor:pointer;font-family:'Inter',sans-serif;height:auto;padding:0.7rem}
+.hint{font-size:0.68rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+
+/*  BUTTONS  */
+.btn-row{display:flex;gap:0.75rem;margin-top:1.25rem;flex-wrap:wrap}
+button{
+  padding:0.6rem 1.4rem;font-size:0.78rem;font-weight:600;border:none;
+  cursor:pointer;font-family:'Inter',sans-serif;text-transform:uppercase;
+  letter-spacing:0.8px;transition:all .2s;border-radius:8px;display:inline-flex;
+  align-items:center;gap:0.5rem
+}
+.btn-primary{background:var(--p);color:#fff}
+.btn-primary:hover{background:var(--pd);transform:translateY(-1px);
+  box-shadow:var(--glow)}
+.btn-secondary{background:var(--inp);color:var(--fg);border:1px solid var(--brd)}
+.btn-secondary:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15)}
+.btn-success{background:var(--ok);color:#fff}
+.btn-success:hover{background:#059669;box-shadow:0 4px 16px rgba(16,185,129,0.25)}
+.btn-sm{padding:0.45rem 0.9rem;font-size:0.72rem}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/*  STATS GRID  */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.75rem;margin-bottom:1.25rem}
+.stat-card{background:var(--card);backdrop-filter:blur(12px);border-radius:var(--radius);
+  padding:1rem;text-align:center;border:1px solid var(--brd);position:relative;overflow:hidden;
+  transition:border-color .2s}
+.stat-card:hover{border-color:rgba(220,38,38,0.2)}
+.stat-card::after{content:'';position:absolute;top:0;left:0;width:2px;height:100%;
+  background:var(--p);opacity:0.6}
+.stat-value{font-size:1.8rem;font-weight:800;color:var(--p);font-family:'JetBrains Mono',monospace}
+.stat-label{font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+  margin-top:0.2rem;font-family:'JetBrains Mono',monospace}
+
+/*  VALIDATION REDESIGN  */
+.val-banner{border-radius:14px;padding:1.2rem 1.5rem;display:flex;align-items:center;
+  gap:1rem;margin-bottom:1.5rem;animation:fadein .3s}
+.val-banner.ok{background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3)}
+.val-banner.warn{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3)}
+.val-banner.err{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3)}
+.val-banner-icon{font-size:2rem;line-height:1;flex-shrink:0}
+.val-banner-title{font-weight:800;font-size:1.05rem;margin-bottom:0.25rem}
+.val-banner-sub{font-size:0.82rem;color:var(--muted);line-height:1.5}
+.val-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.val-stat{background:var(--card);border:1px solid var(--brd);border-radius:12px;
+  padding:1rem 1.2rem;display:flex;align-items:center;gap:1rem;position:relative;overflow:hidden}
+.val-stat::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.val-stat.s-total::before{background:var(--muted)}
+.val-stat.s-ok::before{background:var(--ok)}
+.val-stat.s-err::before{background:var(--err)}
+.val-stat.s-warn::before{background:var(--warn)}
+.val-stat-icon{font-size:1.4rem;opacity:.7;flex-shrink:0}
+.val-stat-num{font-size:1.8rem;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1}
+.val-stat-lbl{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:.2rem}
+/* Tabs */
+.val-tabs{display:flex;gap:0;border-bottom:1px solid var(--brd);margin:-1.5rem -1.5rem 1.5rem}
+.val-tab{padding:.9rem 1.4rem;background:none;border:none;font-family:'Inter',sans-serif;
+  font-size:.85rem;font-weight:600;color:var(--muted);cursor:pointer;position:relative;
+  transition:color .2s;letter-spacing:.2px;border-radius:0;text-transform:none;
+  display:flex;align-items:center;gap:.5rem}
+.val-tab:hover{color:var(--fg)}
+.val-tab.active{color:var(--fg)}
+.val-tab.active::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--p)}
+.val-tab-ct{padding:.15rem .5rem;border-radius:20px;font-size:.68rem;font-weight:700;
+  font-family:'JetBrains Mono',monospace;min-width:20px;text-align:center}
+.val-tab-ct.c-err{background:rgba(239,68,68,.2);color:var(--err)}
+.val-tab-ct.c-warn{background:rgba(245,158,11,.2);color:var(--warn)}
+.val-tab-ct.c-ok{background:rgba(16,185,129,.2);color:var(--ok)}
+.val-tab-ct.c-muted{background:rgba(163,163,163,.12);color:var(--muted)}
+/* Fix cards */
+.val-item{background:var(--inp);border:1px solid var(--brd);border-radius:12px;
+  padding:1.1rem 1.2rem;margin-bottom:.8rem;transition:border-color .2s;animation:fadein .25s}
+.val-item.v-fix{border-left:3px solid var(--err)}
+.val-item.v-warn{border-left:3px solid var(--warn)}
+.val-item.v-ok{border-left:3px solid var(--ok)}
+.val-item.v-done{border-left:3px solid var(--ok);opacity:.6}
+.val-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:.7rem}
+.val-item-name{font-weight:700;font-size:.95rem}
+.val-item-addr{font-size:.78rem;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:.15rem;
+  max-width:400px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val-item-tag{padding:.2rem .7rem;border-radius:20px;font-size:.7rem;font-weight:700;
+  white-space:nowrap;flex-shrink:0}
+.val-item-tag.t-err{background:rgba(239,68,68,.12);color:var(--err)}
+.val-item-tag.t-warn{background:rgba(245,158,11,.12);color:var(--warn)}
+.val-item-tag.t-ok{background:rgba(16,185,129,.12);color:var(--ok)}
+.val-errors{margin:.3rem 0 .7rem}
+.val-err-line{font-size:.78rem;color:var(--warn);padding:.12rem 0;
+  display:flex;gap:.4rem;align-items:flex-start;line-height:1.4}
+/* Fix form */
+.val-fix-box{background:rgba(0,0,0,.18);border-radius:10px;padding:.9rem 1rem;
+  margin-top:.5rem;border:1px solid rgba(255,255,255,.06)}
+.val-fix-lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+  margin-bottom:.4rem;font-family:'JetBrains Mono',monospace;font-weight:700}
+.val-fix-divider{display:flex;align-items:center;gap:.7rem;margin:.65rem 0;
+  color:var(--muted);font-size:.75rem}
+.val-fix-divider::before,.val-fix-divider::after{content:'';flex:1;height:1px;background:var(--brd)}
+/* OK chips grid */
+.val-ok-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.65rem}
+.val-ok-chip{background:var(--inp);border:1px solid var(--brd);border-radius:10px;
+  padding:.65rem 1rem;display:flex;align-items:center;gap:.75rem;transition:border-color .2s}
+.val-ok-chip:hover{border-color:rgba(16,185,129,.4)}
+.val-ok-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.val-ok-dot.exact{background:var(--ok)}
+.val-ok-dot.approx{background:var(--warn)}
+.val-ok-name{font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val-ok-meta{font-size:.68rem;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:.1rem}
+/* empty state */
+.val-empty{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.val-empty-icon{font-size:2.8rem;margin-bottom:.8rem}
+.val-empty-txt{font-size:.88rem}
+
+/*  TOURS LIST  */
+.tour-card{background:var(--inp);border-radius:12px;padding:1.2rem;margin-bottom:1rem;
+  border:1px solid var(--brd);position:relative;overflow:hidden}
+.tour-card::before{content:'';position:absolute;left:0;top:0;width:4px;height:100%;
+  background:var(--tour-color, var(--p))}
+.tour-header{display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--brd)}
+.tour-number{font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;
+  color:var(--tour-color, var(--p))}
+.tour-meta{display:flex;gap:1rem;font-size:0.8rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.tour-stops{list-style:none}
+.tour-stop{display:flex;align-items:center;gap:0.8rem;padding:0.6rem;margin-bottom:0.5rem;
+  background:var(--card);border-radius:8px;border-left:3px solid var(--tour-color, var(--p))}
+.stop-num{width:28px;height:28px;border-radius:50%;background:var(--tour-color, var(--p));
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem;
+  font-family:'JetBrains Mono',monospace;color:#fff;flex-shrink:0}
+.stop-info{flex:1}
+.stop-site{font-weight:600;font-size:0.9rem}
+.stop-addr{font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+
+/*  MAP  */
+#map{height:500px;width:100%;border-radius:12px;border:1px solid var(--brd)}
+.map-controls{display:flex;gap:0.8rem;margin-bottom:1rem;flex-wrap:wrap}
+.filter-btn{padding:0.5rem 1rem;background:var(--inp);border:1px solid var(--brd);
+  border-radius:20px;font-size:0.8rem;color:var(--muted);cursor:pointer;
+  transition:all .2s;font-family:'JetBrains Mono',monospace}
+.filter-btn:hover{border-color:var(--p);color:var(--fg)}
+.filter-btn.active{background:var(--p);color:#fff;border-color:var(--p)}
+
+/*  AI ANALYSIS  */
+.ai-analysis{background:linear-gradient(135deg,rgba(220,38,38,0.06),rgba(220,38,38,0.02));
+  border:1px solid rgba(220,38,38,0.2);border-radius:var(--radius);padding:1.25rem;
+  backdrop-filter:blur(12px)}
+.ai-header{display:flex;align-items:center;gap:0.7rem;margin-bottom:0.8rem}
+.ai-icon{font-size:1.3rem;color:var(--p)}
+.ai-title{font-size:1rem;font-weight:700}
+.ai-content{font-size:0.9rem;line-height:1.6;color:var(--muted)}
+.ai-section{margin-bottom:1rem}
+.ai-section-title{font-weight:600;color:var(--fg);margin-bottom:0.5rem;
+  display:flex;align-items:center;gap:0.5rem}
+.ai-section-title::before{content:'';color:var(--p)}
+.ai-list{list-style:none;padding-left:0.5rem}
+.ai-list li{padding:0.3rem 0;padding-left:1.5rem;position:relative;
+  font-size:0.85rem;color:var(--muted)}
+.ai-list li::before{content:'';position:absolute;left:0;color:var(--p)}
+
+/*  ALERTS  */
+.alert{padding:1rem 1.2rem;margin-bottom:1rem;border-radius:10px;border:1px solid;
+  display:flex;align-items:center;gap:0.8rem;font-size:0.9rem}
+.alert-ok{background:rgba(16,185,129,0.1);border-color:var(--ok);color:var(--ok)}
+.alert-err{background:rgba(239,68,68,0.1);border-color:var(--err);color:var(--err)}
+.alert-warn{background:rgba(245,158,11,0.1);border-color:var(--warn);color:var(--warn)}
+.alert-info{background:rgba(59,130,246,0.1);border-color:var(--info);color:var(--info)}
+.alert-icon{font-size:1.2rem}
+
+/*  LOADING OVERLAY  */
+#overlay{position:fixed;inset:0;background:rgba(9,9,11,0.96);backdrop-filter:blur(8px);
+  display:none;align-items:center;justify-content:center;z-index:9999}
+#overlay.show{display:flex}
+.loading-box{text-align:center}
+.spinner{width:48px;height:48px;border:2px solid var(--brd);border-top-color:var(--p);
+  border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 1.2rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-title{font-size:1.1rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:2px;margin-bottom:0.4rem;color:var(--fg)}
+.loading-status{color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.78rem}
+.progress-bar{width:280px;height:4px;background:var(--brd);border-radius:2px;
+  margin:1.2rem auto;overflow:hidden;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--p),var(--s));
+  width:0%;transition:width 0.4s ease;border-radius:2px}
+.progress-fill.indeterminate{width:40%!important;animation:progress-slide 1.4s ease-in-out infinite}
+@keyframes progress-slide{
+  0%{transform:translateX(-100%)}
+  100%{transform:translateX(800%)}
+}
+
+/*  COLUMN MAPPER  */
+.col-mapper-table{display:flex;flex-direction:column;gap:0.7rem}
+.col-mapper-row{display:grid;grid-template-columns:220px 1fr 28px;align-items:center;gap:1rem;
+  padding:0.8rem 1rem;background:var(--inp);border-radius:10px;border:1px solid var(--brd);
+  transition:border-color .2s}
+.col-mapper-row:hover{border-color:var(--p)}
+.col-mapper-row.mapped{border-color:rgba(16,185,129,0.4)}
+.col-mapper-row.missing{border-color:rgba(239,68,68,0.4)}
+.col-field-label{font-weight:600;font-size:0.88rem}
+.col-field-badges{display:flex;gap:0.4rem;margin-top:0.35rem;flex-wrap:wrap}
+.col-badge{padding:0.15rem 0.55rem;border-radius:20px;font-size:0.65rem;font-weight:700;
+  font-family:'JetBrains Mono',monospace;letter-spacing:.3px}
+.col-badge-req{background:rgba(239,68,68,0.15);color:var(--err)}
+.col-badge-opt{background:rgba(163,163,163,0.12);color:var(--muted)}
+.col-badge-auto{background:rgba(16,185,129,0.15);color:var(--ok)}
+.col-badge-manual{background:rgba(59,130,246,0.15);color:var(--info)}
+/* preview table */
+.col-preview-wrap{overflow-x:auto;max-height:230px;border-radius:10px;border:1px solid var(--brd);
+  margin-top:1.2rem}
+.col-preview-tbl{width:100%;border-collapse:collapse;font-size:0.76rem;font-family:'JetBrains Mono',monospace;
+  white-space:nowrap}
+.col-preview-tbl th{padding:0.55rem 1rem;background:var(--inp);color:var(--muted);font-weight:600;
+  border-bottom:1px solid var(--brd);text-align:left;position:sticky;top:0}
+.col-preview-tbl th.col-mapped{color:var(--p);border-bottom-color:var(--p)}
+.col-preview-tbl td{padding:0.45rem 1rem;border-bottom:1px solid rgba(255,255,255,0.04);
+  color:var(--fg);max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.col-preview-tbl tr:last-child td{border-bottom:none}
+.col-preview-tbl tr:nth-child(even) td{background:rgba(255,255,255,0.015)}
+/* confirmed chips */
+.col-confirmed-grid{display:flex;flex-wrap:wrap;gap:0.7rem}
+.col-confirmed-chip{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.9rem;
+  background:var(--inp);border-radius:8px;font-size:0.8rem;border:1px solid var(--brd)}
+.col-chip-icon{color:var(--ok);font-size:0.85rem}
+.col-chip-field{color:var(--muted);font-size:0.7rem;font-family:'JetBrains Mono',monospace}
+.col-chip-col{font-weight:700;color:var(--fg)}
+/* mapper summary bar */
+.col-mapper-summary{display:flex;align-items:center;gap:1rem;font-size:0.82rem;
+  padding:0.6rem 1rem;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);
+  border-radius:8px;margin-bottom:1rem}
+/*  AUTO-SPLIT  */
+.input-with-btn{display:flex;gap:0.5rem;align-items:stretch}
+.input-with-btn input{flex:1;min-width:0}
+.btn-auto{
+  padding:0 1rem;background:var(--p);
+  color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:0.72rem;
+  font-weight:600;font-family:'Inter',sans-serif;letter-spacing:.5px;
+  white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:0.4rem;
+}
+.btn-auto:hover{filter:brightness(1.15);transform:translateY(-1px);
+  box-shadow:var(--glow)}
+.btn-auto:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}
+.btn-auto .spin{animation:spin .8s linear infinite;display:inline-block}
+.auto-result{
+  margin-top:.5rem;padding:.6rem .9rem;border-radius:8px;font-size:.72rem;
+  background:rgba(220,38,38,.06);border:1px solid rgba(220,38,38,.2);
+  color:var(--fg);line-height:1.5;display:none
+}
+.auto-result.visible{display:block}
+.auto-result strong{color:var(--p)}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--p)}
+
+/* GLOW ANIMATION */
+@keyframes glow-pulse{
+  0%,100%{box-shadow:0 0 15px rgba(220,38,38,0.1)}
+  50%{box-shadow:0 0 25px rgba(220,38,38,0.2)}
+}
+.card:focus-within{animation:glow-pulse 2s ease-in-out infinite}
+
+/*  RESPONSIVE  */
+@media(max-width:1024px){
+  .dashboard{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .main-content{padding:1rem;margin-left:0}
+}
+
+/*  EDIT MODE  */
+.edit-mode .tour-stop{cursor:grab;transition:all .2s}
+.edit-mode .tour-stop:hover{background:rgba(220,38,38,0.12);border-color:var(--p)}
+.tour-stop.dragging{opacity:.5;cursor:grabbing}
+.tour-stop.drag-over{border-top:3px solid var(--p)}
+.edit-toolbar{display:none;align-items:center;gap:1rem;margin-bottom:1rem;
+  padding:0.8rem 1rem;background:rgba(220,38,38,0.1);border-radius:10px;
+  border:1px solid rgba(220,38,38,0.25)}
+.edit-toolbar.visible{display:flex}
+.badge{padding:0.25rem 0.6rem;border-radius:20px;font-size:0.7rem;font-weight:700;
+  font-family:'JetBrains Mono',monospace}
+.badge-edited{background:rgba(245,158,11,0.2);color:var(--warn);border:1px solid rgba(245,158,11,0.4)}
+
+/*  TIME BAR  */
+.time-bar-wrap{margin-top:0.8rem;padding:0.8rem;background:rgba(0,0,0,0.2);border-radius:8px}
+.time-bar-label{font-size:0.7rem;color:var(--muted);margin-bottom:0.4rem;display:flex;justify-content:space-between}
+.time-bar{height:8px;border-radius:4px;background:var(--brd);overflow:hidden;display:flex}
+.time-bar-travel{height:100%;background:var(--info);transition:width .3s}
+.time-bar-visit{height:100%;background:var(--warn);transition:width .3s}
+.time-bar-legend{display:flex;gap:1rem;margin-top:0.4rem;font-size:0.65rem;color:var(--muted)}
+.time-bar-legend span{display:flex;align-items:center;gap:0.3rem}
+.time-bar-legend span::before{content:'';width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.legend-travel::before{background:var(--info)}
+.legend-visit::before{background:var(--warn)}
+
+/*  MOVE STOP MODAL  */
+#move-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9000;
+  display:none;align-items:center;justify-content:center}
+#move-modal.show{display:flex}
+.move-modal-box{background:var(--card);border:1px solid var(--brd);border-radius:16px;
+  padding:2rem;width:400px;max-width:90vw}
+.move-modal-title{font-size:1.1rem;font-weight:700;margin-bottom:1.5rem}
+.tour-select-list{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:0.5rem}
+.tour-select-item{padding:0.8rem;background:var(--inp);border-radius:8px;cursor:pointer;
+  border:1px solid var(--brd);transition:all .2s;font-size:0.85rem}
+.tour-select-item:hover{border-color:var(--p);background:rgba(220,38,38,0.1)}
+
+/*  GANTT PLANNING  */
+.gantt-wrap{overflow-x:auto}
+.gantt-months-bar{display:flex;margin-left:160px;padding-bottom:6px;border-bottom:1px solid var(--brd);margin-bottom:2px;position:relative;height:28px}
+.gantt-row{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,0.04);min-height:56px;cursor:pointer;transition:background .15s}
+.gantt-row:hover{background:var(--glass)}
+.gantt-row-label{width:160px;min-width:160px;padding:0.5rem 1rem;font-size:0.82rem;font-weight:600;line-height:1.3}
+.gantt-row-label small{display:block;font-size:0.68rem;color:var(--muted);font-weight:400;margin-top:2px}
+.gantt-track{flex:1;position:relative;height:56px}
+.gantt-grid-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.06);pointer-events:none}
+.gantt-today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--p);opacity:.7;z-index:3;pointer-events:none}
+.gantt-bar{position:absolute;top:50%;transform:translateY(-50%);height:30px;border-radius:7px;display:flex;align-items:center;overflow:visible;min-width:6px;z-index:2;transition:filter .15s}
+.gantt-bar:hover{filter:brightness(1.18)}
+.gantt-bar-inner{display:flex;align-items:center;height:100%;border-radius:7px;overflow:hidden;width:100%;position:relative}
+.gantt-bar-label{font-size:0.73rem;font-weight:700;color:#fff;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1}
+.gantt-proposed-line{position:absolute;top:4px;bottom:4px;width:3px;border-radius:2px;background:rgba(255,255,255,0.95);box-shadow:0 0 8px rgba(255,255,255,.5);z-index:2}
+.gantt-conflict{background:rgba(239,68,68,.12);border:1px solid var(--err);color:var(--err);border-radius:6px;padding:4px 12px;font-size:0.75rem;font-weight:600;margin:auto 8px;white-space:nowrap}
+.gantt-nodate{color:var(--muted);font-size:0.78rem;font-style:italic;margin:auto 10px}
+.gantt-legend{display:flex;flex-wrap:wrap;gap:0.8rem;margin-bottom:1.2rem}
+.gantt-legend-item{display:flex;align-items:center;gap:0.45rem;font-size:0.8rem}
+.gantt-legend-dot{width:13px;height:13px;border-radius:3px;flex-shrink:0}
+.gantt-proposed-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.08);border-radius:4px;padding:2px 7px;font-size:0.7rem;color:var(--fg);margin-left:6px;border:1px solid rgba(255,255,255,.12)}
+
+/*  AI SECTIONS  */
+.ai-section-block{margin-bottom:1.25rem;padding:1rem;background:rgba(220,38,38,0.03);
+  border-radius:var(--radius);border-left:2px solid var(--p);backdrop-filter:blur(8px)}
+.ai-section-block h3{font-size:0.85rem;font-weight:700;color:var(--fg);margin-bottom:0.6rem;
+  display:flex;align-items:center;gap:0.5rem}
+.ai-section-block p{font-size:0.82rem;line-height:1.7;color:var(--muted);white-space:pre-wrap}
+.ai-metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0.6rem;margin-bottom:1.25rem}
+.ai-metric{background:var(--card);backdrop-filter:blur(12px);border-radius:8px;padding:0.7rem;
+  text-align:center;border:1px solid var(--brd)}
+.ai-metric-val{font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--p)}
+.ai-metric-lbl{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+  font-family:'JetBrains Mono',monospace}
+
+/*  TECHNICIENS  */
+.tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem}
+.tech-card{background:var(--inp);border:1px solid var(--brd);border-radius:12px;padding:1.2rem;
+  position:relative;transition:border-color .2s}
+.tech-card:hover{border-color:rgba(220,38,38,0.3)}
+.tech-avatar{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:1.4rem;color:#fff;flex-shrink:0}
+.tech-top{display:flex;align-items:center;gap:1rem;margin-bottom:0.8rem}
+.tech-name{font-weight:700;font-size:0.95rem}
+.tech-addr{font-size:0.73rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.tech-skills{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.6rem}
+.tech-skill{padding:0.2rem 0.6rem;border-radius:20px;font-size:0.68rem;font-weight:600;
+  background:rgba(59,130,246,0.12);color:var(--info);border:1px solid rgba(59,130,246,0.25)}
+.tech-del{position:absolute;top:0.8rem;right:0.8rem;background:none;border:none;color:var(--muted);
+  cursor:pointer;font-size:0.85rem;padding:0.3rem;border-radius:4px;transition:color .2s}
+.tech-del:hover{color:var(--err)}
+.tech-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.8rem;margin-bottom:1rem}
+
+/*  MULTI-DEPOT  */
+.depot-list{display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.5rem}
+.depot-row{display:flex;align-items:center;gap:0.5rem}
+.depot-row input{flex:1}
+.depot-row .depot-rm{background:none;border:none;color:var(--muted);cursor:pointer;padding:0.3rem;
+  font-size:0.85rem;border-radius:4px}
+.depot-row .depot-rm:hover{color:var(--err)}
+.depot-row .depot-primary{font-size:0.65rem;color:var(--ok);font-weight:700;white-space:nowrap}
+
+/*  LOCK & DELETE  */
+.tour-lock-btn,.tour-del-btn,.stop-del-btn{background:none;border:none;cursor:pointer;
+  padding:0.35rem;border-radius:6px;transition:all .2s;font-size:0.85rem}
+.tour-lock-btn{color:var(--muted)}
+.tour-lock-btn:hover{color:var(--warn);background:rgba(245,158,11,0.1)}
+.tour-lock-btn.locked{color:var(--warn);background:rgba(245,158,11,0.15)}
+.tour-del-btn{color:var(--muted)}
+.tour-del-btn:hover{color:var(--err);background:rgba(239,68,68,0.1)}
+.stop-del-btn{color:var(--muted);margin-left:auto;font-size:0.8rem}
+.stop-del-btn:hover{color:var(--err);background:rgba(239,68,68,0.1)}
+.tour-card.locked{border-color:rgba(245,158,11,0.4);opacity:0.7}
+.tour-card.locked::after{content:'VERROUILLE';position:absolute;top:0.6rem;right:0.8rem;
+  font-size:0.6rem;font-weight:800;color:var(--warn);letter-spacing:1.5px;
+  background:rgba(245,158,11,0.12);padding:0.2rem 0.6rem;border-radius:20px}
+
+/*  IMPORT EXCEL  */
+.import-zone{margin-top:1.5rem;padding:1.2rem;background:rgba(59,130,246,0.06);
+  border:1px dashed rgba(59,130,246,0.3);border-radius:12px;text-align:center}
+.import-zone p{font-size:0.82rem;color:var(--muted);margin-bottom:0.8rem}
+
+</style>
+</head>
+<body>
+<div class="dashboard">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo">
+      <div class="logo-icon"><img src="logopsl_-_blanc_fond_noir-removebg-preview.png" alt="PSL"></div>
+      <div class="logo-text">
+        <h1>PSL Planning</h1>
+        <p>Optimisation</p>
+      </div>
+    </div>
+    
+    <nav class="nav">
+      <button class="nav-item active" onclick="showSection('upload')">
+        <i class="fas fa-upload"></i> Upload
+      </button>
+      <button class="nav-item" onclick="showSection('validate')">
+        <i class="fas fa-map-marker-alt"></i> Validation
+      </button>
+      <button class="nav-item" onclick="showSection('optimize')">
+        <i class="fas fa-cogs"></i> Optimisation
+      </button>
+      <button class="nav-item" onclick="showSection('results')">
+        <i class="fas fa-chart-line"></i> Résultats
+      </button>
+      <button class="nav-item" onclick="showSection('map')">
+        <i class="fas fa-map"></i> Carte
+      </button>
+      <button class="nav-item" onclick="showSection('ai')">
+        <i class="fas fa-brain"></i> Analyse IA
+      </button>
+      <button class="nav-item" onclick="showSection('planning')">
+        <i class="fas fa-calendar-alt"></i> Planning
+      </button>
+      <button class="nav-item" onclick="showSection('costs')">
+        <i class="fas fa-euro-sign"></i> Couts
+      </button>
+      <button class="nav-item" onclick="showSection('technicians')">
+        <i class="fas fa-hard-hat"></i> Techniciens
+      </button>
+      <button class="nav-item" onclick="showSection('parametres')">
+        <i class="fas fa-cogs"></i> Parametres
+      </button>
+    </nav>
+    
+    <div style="margin-top:3rem;padding-top:2rem;border-top:1px solid var(--brd)">
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.5rem">Ollama AI Status</div>
+      <div id="groq-status" class="stat-status" style="padding:0.5rem;background:var(--inp);
+        border-radius:8px;font-size:0.8rem;font-family:'JetBrains Mono',monospace">
+        <i class="fas fa-circle-notch fa-spin"></i> Vérification...
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+    <!-- STEPS INDICATOR -->
+    <div class="steps">
+      <div class="step active" id="step-1">
+        <div class="step-num">1</div>
+        <div class="step-text">Upload</div>
+      </div>
+      <div class="step" id="step-2">
+        <div class="step-num">2</div>
+        <div class="step-text">Validation</div>
+      </div>
+      <div class="step" id="step-3">
+        <div class="step-num">3</div>
+        <div class="step-text">Optimisation</div>
+      </div>
+      <div class="step" id="step-4">
+        <div class="step-num">4</div>
+        <div class="step-text">Résultats</div>
+      </div>
+    </div>
+
+    <!-- UPLOAD SECTION -->
+    <div id="section-upload" class="section active">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Import de données</h2>
+        <p style="color:var(--muted)">Chargez votre fichier Excel  le mappage des colonnes s'adapte automatiquement</p>
+      </div>
+
+      <!-- Carte 1 : fichier + config -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-file-excel card-icon"></i> Fichier Excel</div>
+        </div>
+        <div class="form-grid">
+          <div class="fg" style="grid-column:span 2">
+            <label>Fichier Excel (.xlsx, .xls)</label>
+            <input type="file" id="upload-file" accept=".xlsx,.xls" onchange="onFileSelected()">
+            <span class="hint">Tout format de colonnes accepté — mappage automatique + sélection manuelle disponible</span>
+          </div>
+          <div class="fg" style="grid-column:span 2">
+            <label>Depots (le premier est le depot principal)</label>
+            <div class="depot-list" id="depot-list">
+              <div class="depot-row">
+                <input type="text" value="depot_ST_FOY" class="depot-input" required>
+                <span class="depot-primary"><i class="fas fa-star"></i> Principal</span>
+              </div>
+            </div>
+            <button class="btn-sm btn-secondary" onclick="addDepot()" style="margin-top:0.3rem">
+              <i class="fas fa-plus"></i> Ajouter un depot
+            </button>
+            <input type="hidden" id="upload-depot" value="depot_ST_FOY">
+          </div>
+          <div class="fg">
+            <label>Mode transport</label>
+            <select id="upload-profil">
+              <option value="driving">Voiture</option>
+              <option value="cycling">Vélo</option>
+              <option value="foot">Piéton</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Carte 2 : mappage des colonnes (affiche aprs sélection du fichier) -->
+      <div class="card" id="col-mapper-card" style="display:none">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-table card-icon"></i> Mappage des colonnes</div>
+          <div id="col-mapper-badge"></div>
+        </div>
+
+        <!-- spinner d'analyse -->
+        <div id="col-mapper-loading" style="text-align:center;padding:2rem 1rem">
+          <div class="spinner" style="width:36px;height:36px;margin:0 auto 1rem"></div>
+          <div style="color:var(--muted);font-size:0.85rem;font-family:'JetBrains Mono',monospace">Analyse du fichier en cours</div>
+        </div>
+
+        <!-- contenu mapper -->
+        <div id="col-mapper-content" style="display:none">
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:1.2rem;line-height:1.5">
+            Associez chaque champ requis  la colonne de votre fichier.
+            Les suggestions sont auto-dtectes  vous pouvez les ajuster manuellement.
+            Les champs <span style="color:var(--err);font-weight:700">*</span> sont obligatoires.
+          </p>
+
+          <div class="col-mapper-table" id="col-mapper-rows"></div>
+
+          <!-- Aperçu des données -->
+          <div style="margin-top:1.6rem">
+            <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+              margin-bottom:0.6rem;font-family:'JetBrains Mono',monospace">
+              Aperçu  5 premières lignes
+              <span style="margin-left:0.5rem;color:var(--p)"> colonnes mappes surlignes</span>
+            </div>
+            <div class="col-preview-wrap" id="col-preview-table"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-success" id="col-confirm-btn" onclick="confirmMapping()" disabled>
+              <i class="fas fa-check"></i> Confirmer le mappage
+            </button>
+            <button class="btn-secondary" onclick="resetMappingToAuto()">
+              <i class="fas fa-magic"></i> Rinitialiser (auto)
+            </button>
+          </div>
+        </div>
+
+        <!-- rsum aprs confirmation -->
+        <div id="col-mapper-confirmed" style="display:none">
+          <div class="col-mapper-summary">
+            <i class="fas fa-check-circle" style="color:var(--ok);font-size:1.1rem"></i>
+            <span style="color:var(--ok);font-weight:700">Mappage confirm</span>
+            <span style="color:var(--muted)"></span>
+            <span id="col-confirmed-count" style="color:var(--muted)"></span>
+          </div>
+          <div class="col-confirmed-grid" id="col-confirmed-summary"></div>
+          <button class="btn-secondary btn-sm" onclick="editMapping()" style="margin-top:1rem">
+            <i class="fas fa-edit"></i> Modifiér le mappage
+          </button>
+        </div>
+      </div>
+
+      <!-- Bouton principal -->
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-geocode" onclick="startUpload()" disabled>
+          <i class="fas fa-arrow-right"></i> Valider et gocoder
+        </button>
+      </div>
+
+      <div id="upload-alerts"></div>
+
+      <!-- Import Excel existant -->
+      <div class="import-zone">
+        <p><i class="fas fa-file-import" style="color:var(--info);margin-right:0.4rem"></i>
+          <strong>Re-importer un fichier de tournées</strong> - Chargez un Excel précédemment exporté pour revisualiser vos tournées</p>
+        <input type="file" id="import-tours-file" accept=".xlsx,.xls" onchange="importToursExcel()" style="display:none">
+        <button class="btn-secondary" onclick="document.getElementById('import-tours-file').click()">
+          <i class="fas fa-upload"></i> Importer des tournées existantes
+        </button>
+      </div>
+    </div>
+
+    <!-- VALIDATION SECTION -->
+    <div id="section-validate" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Vérification des adresses</h2>
+        <p style="color:var(--muted)">Résultats du géocodage  corrigez les adresses non reconnues avant de continuer</p>
+      </div>
+
+      <!-- Bannire de statut global -->
+      <div id="val-banner"></div>
+
+      <!-- Stats 4 colonnes -->
+      <div class="val-stats" id="val-stats-row"></div>
+
+      <!-- Carte principale avec onglets -->
+      <div class="card" id="val-main-card">
+        <div class="val-tabs" id="val-tabs"></div>
+        <div id="val-tab-content" style="min-height:120px"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-proceed" onclick="proceedToOptimize()" disabled>
+          <i class="fas fa-cogs"></i> Continuer vers l'optimisation
+        </button>
+        <button class="btn-secondary" onclick="resetAll()">
+          <i class="fas fa-redo"></i> Recommencer
+        </button>
+      </div>
+      <div id="val-alerts"></div>
+    </div>
+
+    <!-- OPTIMIZE SECTION -->
+    <div id="section-optimize" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Paramtres d'optimisation</h2>
+        <p style="color:var(--muted)">Configurez les paramtres pour l'optimisation des tournées</p>
+      </div>
+      
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-sliders-h card-icon"></i> Paramtres VRP</div>
+        </div>
+        
+                <div class="form-grid">
+          <div class="fg">
+            <label> Durée MAX par tournée (heures)</label>
+            <input type="number" id="opt-maxh" value="8" min="0" max="24" step="0.5" placeholder="0 = max 16h">
+            <span class="hint">0 ou vide = plafond auto 16h (avec nuitee possible)</span>
+          </div>
+          <div class="fg">
+            <label> Temps de calcul (secondes)</label>
+            <input type="number" id="opt-time" value="45" min="5" max="300">
+          </div>
+          <div class="fg">
+            <label> Découpage tournées trop longues</label>
+            <div class="input-with-btn">
+              <input type="number" id="opt-split" value="3" min="2" max="30">
+              <button class="btn-auto" id="btn-auto-split" onclick="toggleAutoSplit()" title="Remplissage automatique des tournées selon le temps disponible">
+                <i class="fas fa-magic" id="auto-split-icon"></i> Auto
+              </button>
+            </div>
+            <span class="hint" id="split-hint">Manuel = taille fixe (min 2) — <span style="color:var(--info)">Auto = remplissage variable selon temps de trajet + durée de visite</span></span>
+            <div class="auto-result" id="auto-split-result"></div>
+          </div>
+          <div class="fg">
+            <label> Utiliser l'IA</label>
+            <select id="opt-useai">
+              <option value="true">Oui - Analyse avec Gemma3:4b</option>
+              <option value="false">Non - Optimisation classique</option>
+            </select>
+          </div>
+        </div>
+        
+        <div style="margin-top:1.5rem;padding:1rem;background:rgba(59,130,246,0.1);border-radius:10px;border:1px solid rgba(59,130,246,0.3)">
+          <div style="font-size:0.85rem;color:var(--fg);margin-bottom:0.3rem">
+            <i class="fas fa-info-circle" style="color:var(--info)"></i> <strong>Nouveau mode de planification</strong>
+          </div>
+          <div style="font-size:0.8rem;color:var(--muted)">
+            La planification se fait maintenant selon le <strong>TEMPS TOTAL</strong> (trajet + temps de visite par site) plutt que le nombre de sites.<br>
+            Chaque site du fichier Excel peut avoir un temps de visite personnalis via la colonne <code>temps_site</code> (en minutes, dfaut: 30 min).
+          </div>
+        </div>
+        
+        <div class="btn-row">
+          <button class="btn-primary" onclick="runOptimization()">
+            <i class="fas fa-rocket"></i> Lancer l'optimisation
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS SECTION -->
+    <div id="section-results" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Résultats d'optimisation</h2>
+        <p style="color:var(--muted)">Statistiques et détails des tournées optimisées</p>
+      </div>
+      
+      <div id="results-alerts"></div>
+      
+      <div class="stats-grid" id="results-stats"></div>
+      
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-route card-icon"></i> Détail des tournées</div>
+          <div style="display:flex;gap:0.8rem;align-items:center">
+            <button class="btn-sm btn-secondary" id="edit-btn" onclick="toggleEditMode()" title="Mode édition manuelle">
+              <i class="fas fa-edit"></i> Éditer
+            </button>
+            <button class="btn-sm btn-success" onclick="downloadExcel()">
+              <i class="fas fa-download"></i> Excel
+            </button>
+          </div>
+        </div>
+        
+        <div class="edit-toolbar" id="edit-toolbar">
+          <i class="fas fa-hand-pointer" style="color:var(--p)"></i>
+          <span style="font-size:0.85rem"><strong>Mode édition actif</strong> — Déplacez, verrouillez ou supprimez puis re-optimisez</span>
+          <button class="btn-sm btn-success" onclick="reOptimize()" id="reoptimize-btn" title="Re-optimiser en respectant les verrouillages, suppressions et déplacements">
+            <i class="fas fa-rocket"></i> Re-optimiser
+          </button>
+          <button class="btn-sm btn-secondary" onclick="toggleEditMode()">
+            <i class="fas fa-times"></i> Terminer
+          </button>
+        </div>
+        
+        <div id="tours-list"></div>
+      </div>
+      
+      <div class="card" id="date-groups-card" style="display:none">
+        <div class="card-header">
+          <div class="card-title">
+            <i class="fas fa-calendar-alt card-icon" style="color:var(--info)"></i>
+            Groupes de dates identifiés
+          </div>
+        </div>
+        <div id="date-groups-list"></div>
+      </div>
+
+      <!-- NUITEES RECOMMANDATION -->
+      <div class="card" id="nuitees-card" style="display:none">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-bed card-icon" style="color:var(--info)"></i> Nuitées conseillées</div>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <div class="fg" style="margin:0;min-width:100px">
+              <label style="font-size:0.7rem;margin-bottom:2px">Heures max/jour</label>
+              <input type="number" id="nuit-max-hours" value="8" min="1" max="24" step="0.5" style="height:30px;font-size:0.78rem" onchange="computeNuitees()">
+            </div>
+            <div class="fg" style="margin:0;min-width:100px">
+              <label style="font-size:0.7rem;margin-bottom:2px">Prix nuitée (€)</label>
+              <input type="number" id="nuit-hotel-price" value="70" min="0" max="500" step="5" style="height:30px;font-size:0.78rem" onchange="computeNuitees()">
+            </div>
+            <div class="fg" style="margin:0;min-width:100px">
+              <label style="font-size:0.7rem;margin-bottom:2px">Conso (L/100km)</label>
+              <input type="number" id="nuit-consumption" value="7.5" min="1" max="30" step="0.1" style="height:30px;font-size:0.78rem" onchange="computeNuitees()">
+            </div>
+            <div class="fg" style="margin:0;min-width:100px">
+              <label style="font-size:0.7rem;margin-bottom:2px">Prix essence (€/L)</label>
+              <input type="number" id="nuit-fuel-price" value="1.75" min="0.5" max="5" step="0.01" style="height:30px;font-size:0.78rem" onchange="computeNuitees()">
+            </div>
+            <div class="fg" style="margin:0;min-width:100px">
+              <label style="font-size:0.7rem;margin-bottom:2px">Péage (€/100km)</label>
+              <input type="number" id="nuit-toll" value="8.50" min="0" max="30" step="0.5" style="height:30px;font-size:0.78rem" onchange="computeNuitees()">
+            </div>
+          </div>
+        </div>
+        <div id="nuitees-summary" style="padding:0.5rem 1rem;font-size:0.85rem;color:var(--muted)"></div>
+        <div id="nuitees-detail"></div>
+      </div>
+
+      <!-- POINTS D'ATTENTION (après nuitées) -->
+      <div class="card" id="issues-card" style="display:none">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-exclamation-triangle card-icon" style="color:var(--warn)"></i>
+            Points d'attention
+          </div>
+        </div>
+        <div id="issues-list"></div>
+      </div>
+
+    </div>
+
+    <!-- MAP SECTION -->
+    <div id="section-map" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Carte interactive</h2>
+        <p style="color:var(--muted)">Visualisez les tournées optimisées sur la carte</p>
+      </div>
+      
+      <div class="map-controls">
+        <button class="filter-btn active" onclick="filterMap('all')">Toutes</button>
+        <div id="tour-filters"></div>
+      </div>
+
+      
+      <div id="map"></div>
+    </div>
+
+    <!-- PLANNING SECTION -->
+    <div id="section-planning" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Planning annuel</h2>
+        <p style="color:var(--muted)">Visualisation Gantt des tournées — dates calculées à partir des fenêtres de vos sites</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-calendar-alt card-icon"></i> Diagramêmede Gantt</div>
+          <div id="gantt-date-range" style="font-size:0.8rem;color:var(--muted);font-family:'JetBrains Mono',monospace"></div>
+        </div>
+
+        <!-- Légende couleurs -->
+        <div id="gantt-legend" class="gantt-legend"></div>
+
+        <!-- Explication barre -->
+        <div style="display:flex;align-items:center;gap:1.5rem;margin-bottom:1.2rem;flex-wrap:wrap;font-size:0.75rem;color:var(--muted)">
+          <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:28px;height:10px;border-radius:3px;background:var(--p);opacity:.8"></span> Fenêtre disponible (date_min → date_max)</span>
+          <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:3px;height:14px;border-radius:2px;background:#fff;opacity:.9"></span> Date propose (1er jour ouvr)</span>
+          <span style="display:flex;align-items:center;gap:5px"><span style="display:inline-block;width:3px;height:14px;border-radius:2px;background:var(--p)"></span> Aujourd'hui</span>
+        </div>
+
+        <div class="gantt-wrap">
+          <div id="gantt-container"></div>
+        </div>
+
+        <div id="gantt-empty" style="text-align:center;padding:3rem;color:var(--muted);display:none">
+          <i class="fas fa-calendar-times" style="font-size:3rem;margin-bottom:1rem;display:block"></i>
+          <p>Aucune tournée avec dates disponible.<br>
+          Ajoutez les colonnes <code style="background:var(--inp);padding:2px 6px;border-radius:4px">date_min</code> et <code style="background:var(--inp);padding:2px 6px;border-radius:4px">date_max</code> dans votre fichier Excel.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI SECTION -->
+    <div id="section-ai" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Analyse IA</h2>
+        <p style="color:var(--muted)">Commentaires et recommandations de l'intelligence artificielle</p>
+      </div>
+      
+      <div id="ai-content">
+        <div class="card">
+          <div style="text-align:center;padding:3rem;color:var(--muted)">
+            <i class="fas fa-brain" style="font-size:3rem;margin-bottom:1rem"></i>
+            <p>Lancez une optimisation avec l'IA active pour voir l'analyse ici</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COSTS SECTION -->
+    <div id="section-costs" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Estimation des couts</h2>
+        <p style="color:var(--muted)">Carburant, péages et hébergement pour chaque tournée</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-gas-pump card-icon"></i> Parametres de couts</div>
+        </div>
+        <div class="form-grid">
+          <div class="fg">
+            <label>Consommation (L/100km)</label>
+            <input type="number" id="cost-consumption" value="7.5" min="1" max="30" step="0.1">
+          </div>
+          <div class="fg">
+            <label>Prix essence (EUR/L)</label>
+            <input type="number" id="cost-fuel-price" value="1.75" min="0.5" max="5" step="0.01">
+          </div>
+          <div class="fg">
+            <label>Prix peage moyen (EUR/100km)</label>
+            <input type="number" id="cost-toll" value="8.50" min="0" max="30" step="0.5">
+            <span class="hint">Estimation moyenne autoroute France</span>
+          </div>
+          <div class="fg">
+            <label>Prix nuitee hotel (EUR)</label>
+            <input type="number" id="cost-hotel" value="70" min="0" max="500" step="5">
+          </div>
+          <div class="fg">
+            <label>Heures max / jour (pour nuitees)</label>
+            <input type="number" id="cost-max-day-hours" value="8" min="1" max="24" step="0.5">
+            <span class="hint">Au-dela = nuitee(s) ajoutee(s)</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="calculateCosts()">
+            <i class="fas fa-calculator"></i> Calculer les couts
+          </button>
+        </div>
+      </div>
+
+      <div id="costs-empty" style="text-align:center;padding:3rem;color:var(--muted)">
+        <i class="fas fa-coins" style="font-size:3rem;margin-bottom:1rem;display:block"></i>
+        <p>Lancez d'abord une optimisation puis calculez les couts</p>
+      </div>
+
+      <!-- Resultats globaux -->
+      <div id="costs-results" style="display:none">
+        <div class="stats-grid" id="costs-stats"></div>
+
+        <!-- Detail par tournée -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fas fa-receipt card-icon"></i> Detail par tournée</div>
+            <button class="btn-sm btn-success" onclick="downloadCostsExcel()">
+              <i class="fas fa-download"></i> Export Excel
+            </button>
+          </div>
+          <div id="costs-detail"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TECHNICIANS SECTION -->
+    <div id="section-technicians" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Equipe technique</h2>
+        <p style="color:var(--muted)">Gerez vos techniciens, leurs competences et adresses</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-user-plus card-icon"></i> Ajouter un technicien</div>
+        </div>
+        <div class="tech-form-grid">
+          <div class="fg">
+            <label>Prenom</label>
+            <input type="text" id="tech-firstname" placeholder="Jean">
+          </div>
+          <div class="fg">
+            <label>Nom</label>
+            <input type="text" id="tech-lastname" placeholder="Dupont">
+          </div>
+          <div class="fg">
+            <label>Adresse</label>
+            <input type="text" id="tech-address" placeholder="12 rue de la Paix, 31000 Toulouse">
+          </div>
+          <div class="fg">
+            <label>Competences (separees par des virgules)</label>
+            <input type="text" id="tech-skills" placeholder="Plomberie, Electricite, CVC">
+          </div>
+          <div class="fg">
+            <label>Icone</label>
+            <select id="tech-icon">
+              <option value="fa-hard-hat">Casque</option>
+              <option value="fa-wrench">Cle</option>
+              <option value="fa-bolt">Eclair</option>
+              <option value="fa-tools">Outils</option>
+              <option value="fa-cogs">Engrenages</option>
+              <option value="fa-plug">Prise</option>
+              <option value="fa-fire">Flamme</option>
+              <option value="fa-snowflake">Froid</option>
+              <option value="fa-water">Eau</option>
+              <option value="fa-hammer">Marteau</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="addTechnician()">
+            <i class="fas fa-plus"></i> Ajouter
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-users card-icon"></i> Techniciens (<span id="tech-count">0</span>)</div>
+        </div>
+        <div class="tech-grid" id="tech-list">
+          <div style="text-align:center;padding:2rem;color:var(--muted);grid-column:1/-1">
+            <i class="fas fa-user-slash" style="font-size:2rem;margin-bottom:0.8rem;display:block"></i>
+            Aucun technicien enregistré
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARAMETRES SECTION -->
+    <div id="section-parametres" class="section">
+      <div class="header">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.3rem;letter-spacing:-0.5px">Parametres</h2>
+        <p style="color:var(--muted)">Configurez vos depots avec geocodage automatique</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-warehouse card-icon"></i> Ajouter un depot</div>
+        </div>
+        <div class="tech-form-grid">
+          <div class="fg">
+            <label>Nom du depot</label>
+            <input type="text" id="depot-name" placeholder="Depot Saint-Foy">
+          </div>
+          <div class="fg">
+            <label>Adresse</label>
+            <input type="text" id="depot-address" placeholder="12 avenue de la Gare">
+          </div>
+          <div class="fg">
+            <label>Ville</label>
+            <input type="text" id="depot-ville" placeholder="33300 Saint-Foy-la-Grande">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="addDepotParam()">
+            <i class="fas fa-plus"></i> Ajouter
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-map-marker-alt card-icon"></i> Depots enregistrés (<span id="depot-count">0</span>)</div>
+        </div>
+        <div class="tech-grid" id="depot-param-list">
+          <div style="text-align:center;padding:2rem;color:var(--muted);grid-column:1/-1">
+            <i class="fas fa-warehouse" style="font-size:2rem;margin-bottom:0.8rem;display:block"></i>
+            Aucun depot enregistré
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MOVE STOP MODAL -->
+<div id="move-modal">
+  <div class="move-modal-box">
+    <div class="move-modal-title">
+      <i class="fas fa-arrows-alt" style="color:var(--p)"></i>
+      Déplacer <span id="move-stop-name" style="color:var(--p)"></span>
+    </div>
+    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem">
+      Choisissez la tournée de destination :
+    </div>
+    <div class="tour-select-list" id="move-tour-list"></div>
+    <div style="margin-top:1.2rem">
+      <button class="btn-sm btn-secondary" onclick="closeMoveModal()">
+        <i class="fas fa-times"></i> Annuler
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-title" id="overlay-title">Traitement en cours...</div>
+    <div class="loading-status" id="overlay-status">Initialisation...</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="overlay-progress"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+//  CONFIGURATION 
+const COLORS = [
+  '#dc2626','#3b82f6','#10b981','#f59e0b','#8b5cf6',
+  '#ec4899','#06b6d4','#84cc16','#e11d48','#a78bfa',
+];
+
+let map = null, markerLayer = null, routeLayer = null;
+let currentResult = null;
+let currentSessionId = null;
+let geocodeResults = null;
+let mapFilter = 'all';
+let editMode = false;
+let editedTours = null;
+let splitMode = 'manual'; // 'manual' (taille fixe) | 'auto' (taille variable)
+let pendingMove = null; // {fromTour, fromIdx, stopName}
+let _progressSource = null; // EventSource en cours
+let lockedTours = new Set(); // tour_num des tournées verrouillées
+let modifiedTours = new Set(); // tour_num des tournées modifiées par déplacement
+let technicians = [];
+let depots = [];
+
+//  SSE PROGRESS 
+function _genProgressId() {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+function openProgressStream(pid) {
+  closeProgressStream();
+  const fill = document.getElementById('overlay-progress');
+  fill.classList.add('indeterminate');   // animation "scanning" pendant l'attente du 1er événement
+  _progressSource = new EventSource(`/api/progress/${pid}`);
+  _progressSource.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    fill.classList.remove('indeterminate');
+    fill.style.width = d.pct + '%';
+    if (d.msg) document.getElementById('overlay-status').textContent = d.msg;
+    if (d.done) closeProgressStream();
+  };
+  _progressSource.onerror = () => closeProgressStream();
+}
+
+function closeProgressStream() {
+  if (_progressSource) { _progressSource.close(); _progressSource = null; }
+  document.getElementById('overlay-progress').classList.remove('indeterminate');
+}
+
+//  INITIALIZATION 
+document.addEventListener('DOMContentLoaded', () => {
+  testGroq();
+  loadTechnicians();
+  loadDepots();
+  // Quand max_tour_hours change et que auto est actif, mettre  jour l'affichage
+  ['opt-maxh', 'upload-profil'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => {
+      if (splitMode === 'auto') {
+        const maxH = parseFloat(document.getElementById('opt-maxh').value) || 7.0;
+        const r = document.getElementById('auto-split-result');
+        if (r) r.innerHTML = `<strong> Mode auto activé</strong> — chaque tournée sera remplie au maximum selon le temps disponible (${maxH}h).<br><span style="color:var(--muted)">Le nombre de sites par tournée variera en fonction du temps de trajet + durée de visite de chaque site.</span>`;
+      }
+    });
+  });
+
+  const splitInput = document.getElementById('opt-split');
+  if (splitInput) {
+    splitInput.addEventListener('input', () => {
+      if (splitMode === 'auto') {
+        splitMode = 'manual';
+        splitInput.disabled = false;
+        const btn = document.getElementById('btn-auto-split');
+        if (btn) { btn.innerHTML = '<i class="fas fa-magic" id="auto-split-icon"></i> Auto'; btn.classList.remove('active'); }
+      }
+      const r = document.getElementById('auto-split-result');
+      if (r) r.classList.remove('visible');
+    });
+    splitInput.addEventListener('change', () => {
+      splitMode = 'manual';
+      const v = parseInt(splitInput.value, 10);
+      if (!Number.isFinite(v) || v < 2) splitInput.value = 2;
+    });
+  }
+});
+
+async function testGroq() {
+  const statusEl = document.getElementById('groq-status');
+  try {
+    const resp = await fetch('/api/test-groq');
+    const data = await resp.json();
+    if (data.success) {
+      statusEl.innerHTML = `<i class="fas fa-check-circle" style="color:var(--ok)"></i> ${data.model} OK`;
+    } else {
+      statusEl.innerHTML = `<i class="fas fa-exclamation-circle" style="color:var(--warn)"></i> ${data.message}`;
+    }
+  } catch (e) {
+    statusEl.innerHTML = `<i class="fas fa-times-circle" style="color:var(--err)"></i> Non connect`;
+  }
+}
+
+//  NAVIGATION 
+function showSection(name) {
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelector(`[onclick="showSection('${name}')"]`).classList.add('active');
+  document.getElementById('section-' + name).classList.add('active');
+  
+  if (name === 'map') {
+    setTimeout(() => {
+      if (!map) initMap();
+      else map.invalidateSize();
+    }, 100);
+  }
+}
+
+function updateSteps(step) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('step-' + i);
+    el.classList.remove('active', 'completed');
+    if (i < step) el.classList.add('completed');
+    if (i === step) el.classList.add('active');
+  }
+}
+
+//  COLUMN MAPPER 
+let _colMapping    = null;   // {site: "Nom client", address: "Adresse", ...}
+let _colPreview    = [];     // first 5 rows
+let _colAvailable  = [];     // all column names in the file
+let _colFieldsMeta = {};     // {site: {label, required}, ...}
+let _colAutoSugg   = {};     // auto-detected {field: colName}
+
+const FIELD_ORDER = ['site','address','ville','date_min','date_max','temps_site'];
+
+async function onFileSelected() {
+  const file = document.getElementById('upload-file').files[0];
+  if (!file) return;
+
+  // Reset state
+  _colMapping = null;
+  document.getElementById('btn-geocode').disabled = true;
+
+  const card = document.getElementById('col-mapper-card');
+  card.style.display = 'block';
+  document.getElementById('col-mapper-loading').style.display = 'block';
+  document.getElementById('col-mapper-content').style.display  = 'none';
+  document.getElementById('col-mapper-confirmed').style.display = 'none';
+  document.getElementById('col-mapper-badge').innerHTML = '';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const resp = await fetch('/api/preview-columns', {method:'POST', body:fd});
+    const data = await resp.json();
+    document.getElementById('col-mapper-loading').style.display = 'none';
+    if (!data.success) { showAlert('Analyse impossible : ' + data.error, 'err', 'upload-alerts'); return; }
+
+    _colAvailable  = data.columns;
+    _colPreview    = data.preview;
+    _colFieldsMeta = data.fields_meta;
+    _colAutoSugg   = data.suggestions;
+
+    _buildMapperRows(data);
+    _buildPreviewTable(_colAutoSugg);
+    _validateConfirmBtn();
+
+    document.getElementById('col-mapper-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('col-mapper-loading').style.display = 'none';
+    showAlert('Erreur analyse : ' + e.message, 'err', 'upload-alerts');
+  }
+}
+
+function _buildMapperRows(data) {
+  const container = document.getElementById('col-mapper-rows');
+  container.innerHTML = FIELD_ORDER.map(field => {
+    const meta      = data.fields_meta[field];
+    const suggested = data.suggestions[field] || '';
+    const isAuto    = !!suggested;
+
+    const opts = [
+      `<option value=""> non disponible </option>`,
+      ...data.columns.map(c =>
+        `<option value="${_esc(c)}" ${c === suggested ? 'selected' : ''}>${_esc(c)}</option>`)
+    ].join('');
+
+    const reqBadge  = meta.required
+      ? `<span class="col-badge col-badge-req">requis *</span>`
+      : `<span class="col-badge col-badge-opt">optionnel</span>`;
+    const autoBadge = isAuto
+      ? `<span class="col-badge col-badge-auto"><i class="fas fa-magic"></i> auto</span>`
+      : (meta.required ? `<span class="col-badge" style="background:rgba(245,158,11,.15);color:var(--warn)"><i class="fas fa-exclamation"></i>  dfinir</span>` : '');
+
+    const rowClass = isAuto ? 'mapped' : (meta.required ? 'missing' : '');
+
+    return `<div class="col-mapper-row ${rowClass}" id="mrow-${field}">
+      <div>
+        <div class="col-field-label">${_esc(meta.label)}</div>
+        <div class="col-field-badges">${reqBadge}${autoBadge}</div>
+      </div>
+      <select id="csel-${field}" onchange="_onColChange('${field}')">
+        ${opts}
+      </select>
+      <div id="crow-icon-${field}" style="text-align:center;font-size:1rem">
+        ${isAuto ? '<i class="fas fa-check-circle" style="color:var(--ok)"></i>'
+                 : (meta.required ? '<i class="fas fa-times-circle" style="color:var(--err)"></i>' : '')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function _onColChange(field) {
+  const val  = document.getElementById(`csel-${field}`)?.value || '';
+  const meta = _colFieldsMeta[field];
+  const icon = document.getElementById(`crow-icon-${field}`);
+  const row  = document.getElementById(`mrow-${field}`);
+
+  if (val) {
+    icon.innerHTML = '<i class="fas fa-check-circle" style="color:var(--ok)"></i>';
+    row.className = 'col-mapper-row mapped';
+    // Update badge to "manuel" if changed from auto
+    const badges = row.querySelector('.col-field-badges');
+    const reqBadge = meta.required
+      ? `<span class="col-badge col-badge-req">requis *</span>`
+      : `<span class="col-badge col-badge-opt">optionnel</span>`;
+    const isSameAsAuto = val === (_colAutoSugg[field] || '');
+    const stateBadge = isSameAsAuto
+      ? `<span class="col-badge col-badge-auto"><i class="fas fa-magic"></i> auto</span>`
+      : `<span class="col-badge col-badge-manual"><i class="fas fa-hand-point-right"></i> manuel</span>`;
+    badges.innerHTML = reqBadge + stateBadge;
+  } else {
+    row.className = 'col-mapper-row' + (meta.required ? ' missing' : '');
+    icon.innerHTML = meta.required
+      ? '<i class="fas fa-times-circle" style="color:var(--err)"></i>'
+      : '';
+    const badges = row.querySelector('.col-field-badges');
+    const reqBadge = meta.required
+      ? `<span class="col-badge col-badge-req">requis *</span>`
+      : `<span class="col-badge col-badge-opt">optionnel</span>`;
+    badges.innerHTML = reqBadge;
+  }
+
+  // Refresh preview highlights
+  const current = _getCurrentSelections();
+  _buildPreviewTable(current);
+  _validateConfirmBtn();
+}
+
+function _getCurrentSelections() {
+  const sel = {};
+  FIELD_ORDER.forEach(f => {
+    const v = document.getElementById(`csel-${f}`)?.value;
+    if (v) sel[f] = v;
+  });
+  return sel;
+}
+
+function _buildPreviewTable(selections) {
+  const el = document.getElementById('col-preview-table');
+  if (!_colPreview.length || !_colAvailable.length) { el.innerHTML = ''; return; }
+  const mappedCols = new Set(Object.values(selections).filter(Boolean));
+  const headers = _colAvailable.map(c =>
+    `<th class="${mappedCols.has(c) ? 'col-mapped' : ''}" title="${_esc(c)}">${_esc(c)}</th>`
+  ).join('');
+  const rows = _colPreview.map(row =>
+    `<tr>${_colAvailable.map(c =>
+      `<td title="${_esc(String(row[c]||''))}">${_esc(String(row[c]||'').slice(0,28))}</td>`
+    ).join('')}</tr>`
+  ).join('');
+  el.innerHTML = `<table class="col-preview-tbl"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function _validateConfirmBtn() {
+  const required = ['site','address','ville'];
+  const ok = required.every(f => document.getElementById(`csel-${f}`)?.value);
+  document.getElementById('col-confirm-btn').disabled = !ok;
+}
+
+function confirmMapping() {
+  _colMapping = _getCurrentSelections();
+
+  document.getElementById('col-mapper-content').style.display  = 'none';
+  document.getElementById('col-mapper-confirmed').style.display = 'block';
+
+  // Chips rsum
+  const chips = Object.entries(_colMapping).map(([field, col]) => {
+    const label = _colFieldsMeta[field]?.label || field;
+    const isAuto = _colAutoSugg[field] === col;
+    return `<div class="col-confirmed-chip">
+      <i class="fas fa-check-circle col-chip-icon"></i>
+      <span class="col-chip-field">${_esc(label)}</span>
+      <i class="fas fa-arrow-right" style="color:var(--muted);font-size:0.7rem"></i>
+      <span class="col-chip-col">${_esc(col)}</span>
+      ${isAuto ? '<span class="col-badge col-badge-auto" style="font-size:.6rem">auto</span>' : '<span class="col-badge col-badge-manual" style="font-size:.6rem">manuel</span>'}
+    </div>`;
+  }).join('');
+  document.getElementById('col-confirmed-summary').innerHTML = chips;
+  document.getElementById('col-confirmed-count').textContent =
+    `${Object.keys(_colMapping).length} champ${Object.keys(_colMapping).length > 1 ? 's' : ''} mapp${Object.keys(_colMapping).length > 1 ? 's' : ''}`;
+
+  document.getElementById('btn-geocode').disabled = false;
+}
+
+function editMapping() {
+  _colMapping = null;
+  document.getElementById('col-mapper-confirmed').style.display = 'none';
+  document.getElementById('col-mapper-content').style.display   = 'block';
+  document.getElementById('btn-geocode').disabled = true;
+}
+
+function resetMappingToAuto() {
+  FIELD_ORDER.forEach(f => {
+    const el = document.getElementById(`csel-${f}`);
+    if (el) { el.value = _colAutoSugg[f] || ''; _onColChange(f); }
+  });
+}
+
+function _esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+//  UPLOAD 
+async function startUpload() {
+  const file = document.getElementById('upload-file').files[0];
+  if (!file) { showAlert('Slectionnez un fichier Excel', 'err', 'upload-alerts'); return; }
+  if (!_colMapping) { showAlert('Confirmez d\'abord le mappage des colonnes', 'warn', 'upload-alerts'); return; }
+
+  const depot  = document.getElementById('upload-depot').value.trim();
+  const profil = document.getElementById('upload-profil').value;
+  const pid    = _genProgressId();
+
+  showOverlay('Gocodage en cours...', 'Initialisation');
+  openProgressStream(pid);
+
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('depot_site', depot);
+  fd.append('profil', profil);
+  fd.append('progress_id', pid);
+  fd.append('column_mapping', JSON.stringify(_colMapping));
+
+  try {
+    const resp = await fetch('/api/upload-validate', {method: 'POST', body: fd});
+    const data = await resp.json();
+    closeProgressStream();
+    updateProgress(100);
+
+    if (!data.success) { hideOverlay(); showAlert('Erreur: ' + data.error, 'err'); return; }
+
+    currentSessionId = data.session_id;
+    geocodeResults   = data.geocode_results;
+    splitMode        = 'manual';
+
+    displayValidationResults(data.geocode_results);
+    showSection('validate');
+    updateSteps(2);
+
+    hideOverlay();
+    showAlert('Gocodage termin!', 'ok');
+  } catch (e) {
+    closeProgressStream();
+    hideOverlay();
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+//  VALIDATION 
+let _valTab = 'fix'; // 'fix' | 'approx' | 'ok'
+
+function displayValidationResults(results) {
+  const hasFix  = results.manual_needed > 0;
+  const hasWarn = (results.warnings || []).some(w => w.type === 'fallback_geocode');
+  _valTab = hasFix ? 'fix' : (hasWarn ? 'approx' : 'ok');
+  _renderBanner(results);
+  _renderValStats(results);
+  _renderValTabs(results);
+  _renderValContent(results);
+  _updateProceedBtn(results);
+}
+
+function _renderBanner(r) {
+  const el = document.getElementById('val-banner');
+  const fix = r.manual_needed, warn = (r.warnings||[]).filter(w=>w.type==='fallback_geocode').length;
+  if (fix > 0) {
+    el.innerHTML = `<div class="val-banner err">
+      <div class="val-banner-icon"></div>
+      <div><div class="val-banner-title" style="color:var(--err)">${fix} adresse${fix>1?'s':''} impossible${fix>1?'s':''}  gocoder automatiquement</div>
+      <div class="val-banner-sub">Corrigez chaque adresse ci-dessous (nouvelle adresse ou coordonnées GPS) pour débloquer l'optimisation.</div></div>
+    </div>`;
+  } else if (warn > 0) {
+    el.innerHTML = `<div class="val-banner warn">
+      <div class="val-banner-icon"></div>
+      <div><div class="val-banner-title" style="color:var(--warn)">${warn} adresse${warn>1?'s':''} positionne${warn>1?'s':''} approximativement</div>
+      <div class="val-banner-sub">Ces adresses ont t places au centre de leur ville faute d'une adresse prcise. Vous pouvez continuer ou les corriger pour plus de prcision.</div></div>
+    </div>`;
+  } else {
+    el.innerHTML = `<div class="val-banner ok">
+      <div class="val-banner-icon"></div>
+      <div><div class="val-banner-title" style="color:var(--ok)">Toutes les adresses ont t gocodes avec succs</div>
+      <div class="val-banner-sub">Vous pouvez passer directement  l'tape d'optimisation.</div></div>
+    </div>`;
+  }
+}
+
+function _renderValStats(r) {
+  const approxCt = (r.warnings||[]).filter(w=>w.type==='fallback_geocode').length;
+  document.getElementById('val-stats-row').innerHTML = `
+    <div class="val-stat s-total"><div class="val-stat-icon"></div>
+      <div><div class="val-stat-num">${r.total}</div><div class="val-stat-lbl">Sites au total</div></div></div>
+    <div class="val-stat s-ok"><div class="val-stat-icon"></div>
+      <div><div class="val-stat-num" style="color:var(--ok)">${r.geocoded}</div><div class="val-stat-lbl">Géocodés</div></div></div>
+    <div class="val-stat s-err"><div class="val-stat-icon"></div>
+      <div><div class="val-stat-num" style="color:${r.manual_needed>0?'var(--err)':'var(--muted)'}">${r.manual_needed}</div><div class="val-stat-lbl"> corriger</div></div></div>
+    <div class="val-stat s-warn"><div class="val-stat-icon"></div>
+      <div><div class="val-stat-num" style="color:${approxCt>0?'var(--warn)':'var(--muted)'}">${approxCt}</div><div class="val-stat-lbl">Approximatifs</div></div></div>`;
+}
+
+function _renderValTabs(r) {
+  const fixCt   = r.manual_needed;
+  const approxCt = (r.warnings||[]).filter(w=>w.type==='fallback_geocode').length;
+  const okCt    = r.geocoded;
+  document.getElementById('val-tabs').innerHTML = [
+    {id:'fix',   lbl:' corriger',   ct:fixCt,   cls:fixCt>0?'c-err':'c-muted'},
+    {id:'approx',lbl:'Approximatifs',ct:approxCt,cls:approxCt>0?'c-warn':'c-muted'},
+    {id:'ok',    lbl:'Valids',      ct:okCt,    cls:'c-ok'},
+  ].map(t=>`<button class="val-tab${_valTab===t.id?' active':''}" onclick="_switchTab('${t.id}',event)">
+      ${t.lbl}<span class="val-tab-ct ${t.cls}">${t.ct}</span>
+    </button>`).join('');
+}
+
+function _switchTab(id, e) {
+  _valTab = id;
+  document.querySelectorAll('.val-tab').forEach(b=>b.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  _renderValContent(geocodeResults);
+}
+
+function _renderValContent(r) {
+  const el = document.getElementById('val-tab-content');
+  if (_valTab === 'fix') {
+    if (!r.failed?.length) {
+      el.innerHTML = `<div class="val-empty"><div class="val-empty-icon"></div><div class="val-empty-txt">Aucune adresse  corriger</div></div>`;
+    } else {
+      el.innerHTML = r.failed.map(_fixCard).join('');
+    }
+  } else if (_valTab === 'approx') {
+    const warns = (r.warnings||[]).filter(w=>w.type==='fallback_geocode');
+    if (!warns.length) {
+      el.innerHTML = `<div class="val-empty"><div class="val-empty-icon"></div><div class="val-empty-txt">Aucune coordonnée approximative</div></div>`;
+    } else {
+      el.innerHTML = warns.map(_approxCard).join('');
+    }
+  } else {
+    const items = r.success || [];
+    if (!items.length) {
+      el.innerHTML = `<div class="val-empty"><div class="val-empty-txt">Aucun site valid</div></div>`;
+    } else {
+      el.innerHTML = `<div class="val-ok-grid">${items.map(_okChip).join('')}</div>`;
+    }
+  }
+}
+
+function _fixCard(item) {
+  const idx  = item._original_index ?? item.index ?? 0;
+  const errs = (item.errors||[]).map(e=>`<div class="val-err-line"><i class="fas fa-exclamation-triangle" style="color:var(--warn);font-size:.7rem;flex-shrink:0;margin-top:2px"></i>${e}</div>`).join('');
+  const suggs = (item.suggestions||[]).map(s=>`<div style="font-size:.75rem;color:var(--info);padding:.1rem 0"><i class="fas fa-lightbulb" style="font-size:.7rem"></i> ${s}</div>`).join('');
+  return `<div class="val-item v-fix" id="fix-${idx}">
+    <div class="val-item-head">
+      <div>
+        <div class="val-item-name">${_v(item.site||'Sans nom')}</div>
+        <div class="val-item-addr">${_v((item.address||'')+(item.ville?'  '+item.ville:''))}</div>
+      </div>
+      <span class="val-item-tag t-err"><i class="fas fa-times-circle"></i> Non gocod</span>
+    </div>
+    ${errs?`<div class="val-errors">${errs}</div>`:''}
+    ${suggs?`<div style="margin-bottom:.6rem">${suggs}</div>`:''}
+    <div class="val-fix-box">
+      <div class="val-fix-lbl">Nouvelle adresse complte</div>
+      <div style="display:flex;gap:.5rem">
+        <input type="text" class="fix-addr" data-idx="${idx}"
+          placeholder="Ex: 12 Rue Victor Hugo, 31000 Toulouse"
+          value="${_v(item._normalized_address||item.address||'')}"
+          style="flex:1;font-size:.84rem"
+          onkeydown="if(event.key==='Enter')_fixGeocode(${idx})">
+        <button class="btn-sm btn-primary" onclick="_fixGeocode(${idx})">
+          <i class="fas fa-search"></i> Gocoder
+        </button>
+      </div>
+      <div class="val-fix-divider">ou entrer les coordonnées GPS directement</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:.5rem">
+        <input type="text" class="fix-lat" data-idx="${idx}" placeholder="Latitude  ex: 43.6047" style="font-size:.84rem">
+        <input type="text" class="fix-lon" data-idx="${idx}" placeholder="Longitude ex: 1.4442"  style="font-size:.84rem">
+        <button class="btn-sm btn-secondary" onclick="_fixCoords(${idx})">
+          <i class="fas fa-map-pin"></i> Appliquer
+        </button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function _approxCard(item) {
+  return `<div class="val-item v-warn">
+    <div class="val-item-head">
+      <div>
+        <div class="val-item-name">${_v(item.site||'Sans nom')}</div>
+        <div class="val-item-addr">${_v(item.original||item.address||'')}</div>
+      </div>
+      <span class="val-item-tag t-warn"><i class="fas fa-map-marker-alt"></i> Approximatif</span>
+    </div>
+    <div style="font-size:.8rem;color:var(--warn);margin-bottom:.4rem">
+      <i class="fas fa-info-circle"></i> ${_v(item.message||'Coordonnées centroïde de la ville')}
+    </div>
+    ${item.normalized?`<div style="font-size:.73rem;color:var(--muted)">Adresse utilise : <span style="font-family:'JetBrains Mono',monospace">${_v(item.normalized)}</span></div>`:''}
+  </div>`;
+}
+
+function _okChip(item) {
+  const approx = item._is_fallback;
+  const lat = item._lat ? parseFloat(item._lat).toFixed(5) : null;
+  const lon = item._lon ? parseFloat(item._lon).toFixed(5) : null;
+  return `<div class="val-ok-chip">
+    <div class="val-ok-dot ${approx?'approx':'exact'}"></div>
+    <div style="flex:1;min-width:0">
+      <div class="val-ok-name">${_v(item.site||'Sans nom')}</div>
+      <div class="val-ok-meta">${lat&&lon?`${lat}, ${lon}`:''}${approx?'  approx':''}</div>
+    </div>
+    ${approx?'<i class="fas fa-exclamation-triangle" style="color:var(--warn);font-size:.7rem;flex-shrink:0"></i>':'<i class="fas fa-check-circle" style="color:var(--ok);font-size:.75rem;flex-shrink:0"></i>'}
+  </div>`;
+}
+
+function _updateProceedBtn(r) {
+  const btn = document.getElementById('btn-proceed');
+  if (!btn) return;
+  if (r.manual_needed > 0) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fas fa-lock"></i> ${r.manual_needed} adresse${r.manual_needed>1?'s':''}  corriger d'abord`;
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-cogs"></i> Continuer vers l\'optimisation';
+  }
+}
+
+async function _fixGeocode(idx) {
+  const input = document.querySelector(`.fix-addr[data-idx="${idx}"]`);
+  if (!input) return;
+  const addr = input.value.trim();
+  if (!addr) { showAlert('Entrez une adresse', 'warn', 'val-alerts'); return; }
+  input.disabled = true;
+  try {
+    const resp = await fetch('/api/manual-geocode', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({session_id:currentSessionId, corrections:[{index:idx, new_address:addr}]})
+    });
+    const data = await resp.json();
+    if (data.success) {
+      geocodeResults = data.geocode_results;
+      showAlert(`Adresse gocode !`, 'ok', 'val-alerts');
+      displayValidationResults(data.geocode_results);
+    } else {
+      showAlert('Gocodage chou : ' + data.error, 'err', 'val-alerts');
+      input.disabled = false;
+    }
+  } catch(e) { showAlert('Erreur : '+e.message,'err','val-alerts'); input.disabled=false; }
+}
+
+async function _fixCoords(idx) {
+  const lat = document.querySelector(`.fix-lat[data-idx="${idx}"]`)?.value.trim();
+  const lon = document.querySelector(`.fix-lon[data-idx="${idx}"]`)?.value.trim();
+  if (!lat||!lon) { showAlert('Entrez latitude ET longitude','warn','val-alerts'); return; }
+  if (isNaN(+lat)||isNaN(+lon)) { showAlert('Coordonnées invalides (nombres décimaux attendus)','err','val-alerts'); return; }
+  try {
+    const resp = await fetch('/api/manual-geocode', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({session_id:currentSessionId, corrections:[{index:idx, new_address:'', lat, lon}]})
+    });
+    const data = await resp.json();
+    if (data.success) {
+      geocodeResults = data.geocode_results;
+      showAlert('Coordonnées appliquées !','ok','val-alerts');
+      displayValidationResults(data.geocode_results);
+    } else { showAlert('Erreur : '+data.error,'err','val-alerts'); }
+  } catch(e) { showAlert('Erreur : '+e.message,'err','val-alerts'); }
+}
+
+function _v(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// backward compat
+function filterValidation(){}
+function manualGeocode(){}
+function manualCoords(){}
+
+//  OPTIMIZATION 
+//  AUTO SPLIT 
+function toggleAutoSplit() {
+  const input    = document.getElementById('opt-split');
+  const btn      = document.getElementById('btn-auto-split');
+  const resultEl = document.getElementById('auto-split-result');
+  const maxH     = parseFloat(document.getElementById('opt-maxh').value) || 7.0;
+
+  if (splitMode === 'auto') {
+    // Revenir en mode manuel
+    splitMode = 'manual';
+    input.disabled = false;
+    btn.innerHTML = '<i class="fas fa-magic" id="auto-split-icon"></i> Auto';
+    btn.classList.remove('active');
+    resultEl.classList.remove('visible');
+  } else {
+    // Passer en mode auto
+    splitMode = 'auto';
+    input.disabled = true;
+    btn.innerHTML = '<i class="fas fa-check-circle" id="auto-split-icon"></i> Auto activé';
+    btn.classList.add('active');
+    resultEl.innerHTML = `
+      <strong> Mode auto activé</strong> — chaque tournée sera remplie au maximum selon le temps disponible (${maxH}h).<br>
+      <span style="color:var(--muted)">
+        Le nombre de sites par tournée variera en fonction du temps de trajet + durée de visite de chaque site.
+      </span>
+    `;
+    resultEl.classList.add('visible');
+  }
+}
+
+async function proceedToOptimize() {
+  if (!geocodeResults) { showAlert("Aucune donnée de géocodage. Recommencez l'upload.", 'err'); return; }
+  if (geocodeResults.manual_needed > 0) { showAlert('Corrigez d\'abord les ' + geocodeResults.manual_needed + ' adresses', 'warn'); return; }
+  showSection('optimize');
+  updateSteps(3);
+}
+
+async function runOptimization() {
+  if (!currentSessionId) { showAlert('Session expire, recommencez l\'upload', 'err'); return; }
+  if (!geocodeResults) { showAlert("Aucune donnée de géocodage.", 'err'); return; }
+  if (geocodeResults.manual_needed > 0) { showAlert('Corrigez d\'abord les adresses', 'warn'); showSection('validate'); return; }
+  
+  const pid = _genProgressId();
+
+  const params = {
+    session_id:     currentSessionId,
+    progress_id:    pid,
+    depot_site:     document.getElementById('upload-depot').value.trim(),
+    profil:         document.getElementById('upload-profil').value,
+    max_tour_hours: parseFloat(document.getElementById('opt-maxh').value) || 0,
+    solver_time:    parseInt(document.getElementById('opt-time').value),
+    split_size:     Math.max(2, parseInt(document.getElementById('opt-split').value) || 2),
+    split_mode:     splitMode,
+    use_ai:         document.getElementById('opt-useai').value === 'true'
+  };
+
+  showOverlay('Optimisation en cours...', 'Initialisation');
+  openProgressStream(pid);
+
+  try {
+    const resp = await fetch('/api/optimize', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(params)
+    });
+    const data = await resp.json();
+    closeProgressStream();
+    updateProgress(100);
+    hideOverlay();
+
+    if (!data.success) {
+      showAlert('Erreur: ' + (data.error || 'Erreur inconnue'), 'err');
+      if (data.stage === 'geocoding') { showSection('validate'); updateSteps(2); }
+      return;
+    }
+
+    currentResult = data;
+    editedTours = JSON.parse(JSON.stringify(data.tours)); // deep copy
+    displayResults(data);
+    displayAIAnalysis(data.ai_analysis);
+    showSection('results');
+    updateSteps(4);
+    showAlert('Optimisation termine!', 'ok');
+  } catch (e) {
+    closeProgressStream();
+    hideOverlay();
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+//  EDIT MODE 
+function toggleEditMode() {
+  editMode = !editMode;
+  const btn = document.getElementById('edit-btn');
+  const toolbar = document.getElementById('edit-toolbar');
+  const toursList = document.getElementById('tours-list');
+  
+  if (editMode) {
+    btn.innerHTML = '<i class="fas fa-edit" style="color:var(--warn)"></i> édition ON';
+    btn.classList.add('btn-secondary');
+    toolbar.classList.add('visible');
+    toursList.classList.add('edit-mode');
+  } else {
+    btn.innerHTML = '<i class="fas fa-edit"></i> Éditer';
+    toolbar.classList.remove('visible');
+    toursList.classList.remove('edit-mode');
+    pendingMove = null;
+  }
+  
+  renderToursList(editedTours || currentResult.tours);
+}
+
+function selectStopForMove(tourNum, stopIdx, stopName) {
+  if (!editMode) return;
+  
+  // Si dj sélectionn, dsélectionner
+  if (pendingMove && pendingMove.tourNum === tourNum && pendingMove.stopIdx === stopIdx) {
+    pendingMove = null;
+    renderToursList(editedTours);
+    return;
+  }
+  
+  pendingMove = {tourNum, stopIdx, stopName};
+  showMoveModal(tourNum, stopIdx, stopName);
+}
+
+function showMoveModal(fromTour, fromIdx, stopName) {
+  document.getElementById('move-stop-name').textContent = stopName;
+  const listEl = document.getElementById('move-tour-list');
+  const tours = editedTours || currentResult.tours;
+  
+  listEl.innerHTML = tours.map(t => {
+    const isSame = t.tour_num === fromTour;
+    const color = COLORS[(t.tour_num - 1) % COLORS.length];
+    return `
+      <div class="tour-select-item" onclick="executeMove(${fromTour}, ${fromIdx}, ${t.tour_num})">
+        <span style="color:${color};font-weight:700">T${t.tour_num}</span>
+        ${isSame ? '<span style="color:var(--muted);font-size:0.75rem"> (même tournée — réordonner)</span>' : ''}
+        <span style="color:var(--muted);font-size:0.75rem;float:right">${t.stops.length} arrts</span>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.2rem">
+          ${t.stops.slice(0,3).map(s => s.site).join(', ')}${t.stops.length > 3 ? '...' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+  
+  document.getElementById('move-modal').classList.add('show');
+}
+
+function closeMoveModal() {
+  document.getElementById('move-modal').classList.remove('show');
+  pendingMove = null;
+}
+
+async function executeMove(fromTour, fromIdx, toTour) {
+  closeMoveModal();
+  
+  const tours = editedTours || currentResult.tours;
+  const toTourData = tours.find(t => t.tour_num === toTour);
+  const toIdx = toTourData ? toTourData.stops.length : 0;
+  
+  try {
+    const resp = await fetch('/api/move-stop', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        session_id: currentSessionId,
+        tours: JSON.parse(JSON.stringify(tours)),
+        from_tour: fromTour, from_idx: fromIdx,
+        to_tour: toTour, to_idx: toIdx
+      })
+    });
+    const data = await resp.json();
+    if (data.success) {
+      editedTours = data.tours;
+      modifiedTours.add(toTour);
+      if (fromTour !== toTour) modifiedTours.add(fromTour);
+      renderToursList(editedTours);
+      showAlert(data.message, 'ok');
+    } else {
+      showAlert('Erreur: ' + data.error, 'err');
+    }
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+async function recalculateAll() {
+  if (!editedTours) return;
+  const profil = document.getElementById('upload-profil').value;
+  
+  showOverlay('Recalcul en cours...', 'Mise  jour des temps et distances');
+  updateProgress(10);
+  
+  const updated = [];
+  for (let i = 0; i < editedTours.length; i++) {
+    const tour = editedTours[i];
+    updateProgress(10 + (i / editedTours.length) * 80);
+    updateOverlayStatus(`Tourne ${i+1}/${editedTours.length}...`);
+    
+    try {
+      const resp = await fetch('/api/recalculate-tour', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({session_id: currentSessionId, tour, profil})
+      });
+      const data = await resp.json();
+      updated.push(data.success ? data.tour : tour);
+    } catch (e) {
+      updated.push(tour);
+    }
+  }
+  
+  editedTours = updated;
+  
+  // Recalcul des stats globales
+  const totalKm = updated.reduce((s, t) => s + (t.total_distance_km || 0), 0);
+  const totalH = updated.reduce((s, t) => s + (t.total_time_hours || 0), 0);
+  const totalVisits = updated.reduce((s, t) => s + t.stops.length, 0);
+  
+  // Mettre  jour les stats affiches
+  const statsEl = document.getElementById('results-stats');
+  if (statsEl) {
+    const _recalcData = {...currentResult, tours: updated, stats: {total_tours: updated.length, total_visits: totalVisits, total_distance_km: totalKm.toFixed(1), total_time_hours: totalH.toFixed(1)}};
+    const _ns = _computeNuiteesStats(_recalcData);
+    const _tc = _computeTravelCost(_recalcData);
+    const _nt = _computeTechsNeeded(_recalcData);
+    statsEl.innerHTML = `
+      <div class="stat-card"><div class="stat-value">${updated.length}</div><div class="stat-label">Tournées</div></div>
+      <div class="stat-card"><div class="stat-value">${totalVisits}</div><div class="stat-label">Visites</div></div>
+      <div class="stat-card"><div class="stat-value">${totalKm.toFixed(1)}</div><div class="stat-label">km total</div></div>
+      <div class="stat-card"><div class="stat-value">${totalH.toFixed(1)}</div><div class="stat-label">heures</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--ok)">${_ns.rentables}</div><div class="stat-label"><i class="fas fa-bed" style="margin-right:4px"></i>Nuitées rentables</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--warn)">${_tc} €</div><div class="stat-label"><i class="fas fa-gas-pump" style="margin-right:4px"></i>Coût trajets</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--info)">${_nt}</div><div class="stat-label"><i class="fas fa-hard-hat" style="margin-right:4px"></i>Techniciens nécessaires</div></div>
+    `;
+  }
+  
+  renderToursList(editedTours);
+  renderGantt(editedTours);
+
+  // Mettre  jour la carte
+  if (currentResult) {
+    currentResult.tours = editedTours;
+    if (map) drawMap(currentResult);
+  }
+  
+  // recalc done
+  updateProgress(100);
+  hideOverlay();
+  showAlert('Recalcul terminé !', 'ok');
+}
+
+//  RESULTS — helpers pour stats rapides
+function _computeNuiteesStats(data) {
+  if (!data?.tours || !data?.depot) return { total: 0, rentables: 0 };
+  const maxH = parseFloat(document.getElementById('nuit-max-hours')?.value) || 8;
+  const hotelPrice = parseFloat(document.getElementById('nuit-hotel-price')?.value) || 70;
+  const consumption = parseFloat(document.getElementById('nuit-consumption')?.value) || 7.5;
+  const fuelPrice = parseFloat(document.getElementById('nuit-fuel-price')?.value) || 1.75;
+  const tollPer100 = parseFloat(document.getElementById('nuit-toll')?.value) || 8.5;
+  const ROAD_FACTOR = 1.3;
+  let total = 0, rentables = 0;
+  data.tours.forEach(tour => {
+    const totalH = tour.total_time_hours || 0;
+    if (totalH <= maxH) return;
+    const stops = tour.stops || [];
+    const nbNights = Math.ceil(totalH / maxH) - 1;
+    total += nbNights;
+    for (let n = 1; n <= nbNights; n++) {
+      const idx = Math.min(Math.round(stops.length * n / (nbNights + 1)) - 1, stops.length - 2);
+      const s = stops[idx];
+      if (!s?.lat || !s?.lon) continue;
+      const distKm = _haversineKm(s.lat, s.lon, data.depot.lat, data.depot.lon) * ROAD_FACTOR;
+      const returnCost = (distKm * 2 / 100) * (consumption * fuelPrice + tollPer100);
+      if (returnCost > hotelPrice) rentables++;
+    }
+  });
+  return { total, rentables };
+}
+
+function _computeTravelCost(data) {
+  if (!data?.tours) return 0;
+  const consumption = parseFloat(document.getElementById('nuit-consumption')?.value) || 7.5;
+  const fuelPrice = parseFloat(document.getElementById('nuit-fuel-price')?.value) || 1.75;
+  const tollPer100 = parseFloat(document.getElementById('nuit-toll')?.value) || 8.5;
+  let totalCost = 0;
+  data.tours.forEach(tour => {
+    const km = tour.total_distance_km || 0;
+    totalCost += (km / 100) * consumption * fuelPrice + (km / 100) * tollPer100;
+  });
+  return Math.round(totalCost);
+}
+
+function _computeTechsNeeded(data) {
+  if (!data?.tours || !data.tours.length) return 0;
+  const maxH = parseFloat(document.getElementById('nuit-max-hours')?.value) || 8;
+
+  // Parse DD/MM/YYYY -> Date
+  function parseD(s) {
+    if (!s || typeof s !== 'string') return null;
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? new Date(+m[3], +m[2]-1, +m[1]) : null;
+  }
+
+  // Stratégie 1 : si les tournées ont des dates, compter le max de tournées simultanées
+  const toursWithDates = data.tours.filter(t => {
+    const dp = t.date_proposed;
+    return dp && dp !== 'A definir' && !dp.startsWith('Conflit') && parseD(dp);
+  });
+
+  if (toursWithDates.length > 0) {
+    // Pour chaque tournée, calculer les jours occupés (date_proposed + durée en jours)
+    const dayMap = {}; // 'YYYY-MM-DD' -> nombre de techniciens ce jour
+    toursWithDates.forEach(t => {
+      const start = parseD(t.date_proposed);
+      if (!start) return;
+      const totalH = t.total_time_hours || 0;
+      const nbDays = Math.max(1, Math.ceil(totalH / maxH));
+      for (let d = 0; d < nbDays; d++) {
+        const day = new Date(start);
+        day.setDate(day.getDate() + d);
+        // Sauter les week-ends
+        if (day.getDay() === 0 || day.getDay() === 6) { nbDays < 30 && d++; continue; }
+        const key = day.toISOString().slice(0, 10);
+        dayMap[key] = (dayMap[key] || 0) + 1;
+      }
+    });
+    const maxConcurrent = Math.max(0, ...Object.values(dayMap));
+    return maxConcurrent || 1;
+  }
+
+  // Stratégie 2 : pas de dates -> total heures / maxH par jour = jours de travail
+  // Nombre de techniciens = nombre de tournées pouvant tourner en parallèle
+  // Approximation : total heures / (maxH * nombre de jours ouvrables estimé)
+  // Simplifié : juste le nombre de tournées car sans dates on ne peut pas savoir les chevauchements
+  return data.tours.length;
+}
+
+function displayResults(data) {
+  // Pré-calculs pour les stats supplémentaires
+  const _nuitStats = _computeNuiteesStats(data);
+  const _travelCost = _computeTravelCost(data);
+  const _nbTechs = _computeTechsNeeded(data);
+
+  const statsEl = document.getElementById('results-stats');
+  statsEl.innerHTML = `
+    <div class="stat-card"><div class="stat-value">${data.stats.total_tours}</div><div class="stat-label">Tournées</div></div>
+    <div class="stat-card"><div class="stat-value">${data.stats.total_visits}</div><div class="stat-label">Visites</div></div>
+    <div class="stat-card"><div class="stat-value">${data.stats.total_distance_km}</div><div class="stat-label">km total</div></div>
+    <div class="stat-card"><div class="stat-value">${data.stats.total_time_hours}</div><div class="stat-label">heures</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--ok)">${_nuitStats.rentables}</div><div class="stat-label"><i class="fas fa-bed" style="margin-right:4px"></i>Nuitées rentables</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--warn)">${_travelCost} €</div><div class="stat-label"><i class="fas fa-gas-pump" style="margin-right:4px"></i>Coût trajets</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--info)">${_nbTechs}</div><div class="stat-label"><i class="fas fa-hard-hat" style="margin-right:4px"></i>Techniciens nécessaires</div></div>
+  `;
+  
+  renderToursList(data.tours);
+  renderGantt(data.tours);
+
+  // Issues
+  const issuesCard = document.getElementById('issues-card');
+  const issuesList = document.getElementById('issues-list');
+  if (data.issues && data.issues.length > 0) {
+    issuesCard.style.display = 'block';
+    issuesList.innerHTML = data.issues.map(issue => `
+      <div class="alert alert-warn"><i class="fas fa-exclamation-triangle alert-icon"></i><span>${issue.message}</span></div>
+    `).join('');
+  } else { issuesCard.style.display = 'none'; }
+
+  // Map filters
+  const filtersEl = document.getElementById('tour-filters');
+  if (data.tours?.length > 0) {
+    filtersEl.innerHTML = data.tours.map((tour, i) => `
+      <button class="filter-btn" onclick="filterMap(${tour.tour_num})">
+        T${tour.tour_num} (${tour.stops.length})
+      </button>
+    `).join('');
+  } else { filtersEl.innerHTML = ''; }
+
+  if (currentResult) drawMap(currentResult);
+
+  // Nuitées conseillées
+  computeNuitees();
+}
+
+function renderToursList(tours) {
+  const toursEl = document.getElementById('tours-list');
+
+  if (tours && tours.length > 0) {
+    toursEl.innerHTML = tours.map((tour, ti) => {
+      const color = COLORS[ti % COLORS.length];
+      const travelH = tour.travel_time_hours || 0;
+      const visitH = tour.visit_time_hours || 0;
+      const totalH = tour.total_time_hours || 0;
+      const travelPct = totalH > 0 ? (travelH / totalH * 100).toFixed(1) : 0;
+      const visitPct = totalH > 0 ? (visitH / totalH * 100).toFixed(1) : 0;
+
+      const isEdited = editedTours && JSON.stringify(editedTours[ti]) !== JSON.stringify(currentResult?.tours[ti]);
+      const isLocked = lockedTours.has(tour.tour_num);
+
+      return `
+        <div class="tour-card ${isLocked ? 'locked' : ''}" style="--tour-color:${color}">
+          <div class="tour-header">
+            <div style="display:flex;align-items:center;gap:0.8rem">
+              <div class="tour-number">TOURNEE #${tour.tour_num}</div>
+              ${isEdited ? '<span class="badge badge-edited">Modifié</span>' : ''}
+              ${editMode ? `
+                <button class="tour-lock-btn ${isLocked ? 'locked' : ''}" onclick="event.stopPropagation();toggleLockTour(${tour.tour_num})" title="${isLocked ? 'Déverrouiller' : 'Verrouiller cette tournée'}">
+                  <i class="fas fa-${isLocked ? 'lock' : 'lock-open'}"></i>
+                </button>
+                <button class="tour-del-btn" onclick="event.stopPropagation();deleteTour(${ti})" title="Supprimer cette tournée">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              ` : ''}
+            </div>
+            <div class="tour-meta">
+              <span><i class="fas fa-map-marker-alt"></i> ${tour.stops.length} arrets</span>
+              <span><i class="fas fa-road"></i> ${tour.total_distance_km} km</span>
+              <span><i class="fas fa-clock"></i> ${totalH} h</span>
+              ${travelH ? `<span style="color:var(--info)"><i class="fas fa-car"></i> ${travelH}h trajet</span>` : ''}
+              ${visitH ? `<span style="color:var(--warn)"><i class="fas fa-handshake"></i> ${visitH}h visite</span>` : ''}
+            </div>
+            ${(tour.date_proposed && tour.date_proposed !== 'A definir') ? `
+            <div style="margin-top:0.5rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+              ${tour.date_proposed.startsWith('Conflit')
+                ? `<span style="color:var(--err);font-size:0.8rem;font-weight:600">${tour.date_proposed}</span>`
+                : `<span style="font-size:0.8rem;color:var(--ok);font-weight:600"><i class="fas fa-calendar-check"></i> Date proposée : ${tour.date_proposed}</span>`
+              }
+              ${tour.date_min ? `<span style="font-size:0.75rem;color:var(--muted)">[ fenêtre : ${tour.date_min} - ${tour.date_max} ]</span>` : ''}
+            </div>` : ''}
+          </div>
+
+          <div class="time-bar-wrap">
+            <div class="time-bar-label">
+              <span>Repartition du temps</span>
+              <span>${totalH}h total</span>
+            </div>
+            <div class="time-bar">
+              <div class="time-bar-travel" style="width:${travelPct}%"></div>
+              <div class="time-bar-visit" style="width:${visitPct}%"></div>
+            </div>
+            <div class="time-bar-legend">
+              <span class="legend-travel">Trajet (${travelH}h - ${travelPct}%)</span>
+              <span class="legend-visit">Visite (${visitH}h - ${visitPct}%)</span>
+            </div>
+          </div>
+
+          <ul class="tour-stops" style="margin-top:0.8rem">
+            ${tour.stops.map((stop, si) => `
+              <li class="tour-stop" onclick="${editMode && !isLocked ? `selectStopForMove(${tour.tour_num}, ${si}, '${stop.site.replace(/'/g, "\\'")}')` : ''}"
+                  style="${editMode && !isLocked ? 'cursor:pointer' : ''}">
+                <div class="stop-num">${si + 1}</div>
+                <div class="stop-info">
+                  <div class="stop-site">${stop.site}${stop.client ? ' - ' + stop.client : ''}</div>
+                  <div class="stop-addr">${stop.address}${stop.ville ? ' - ' + stop.ville : ''}</div>
+                  ${stop.date_min ? `<div style="font-size:0.7rem;color:var(--muted)">${stop.date_min} au ${stop.date_max}</div>` : ''}
+                  ${stop.visit_time_hours ? `<div style="font-size:0.7rem;color:var(--info)"><i class="fas fa-clock" style="margin-right:3px"></i>${stop.visit_time_hours}h visite${stop.products ? ' (' + Object.entries(stop.products).map(([k,v]) => v + ' ' + k.replace(/_/g,' ')).join(', ') + ')' : ''}</div>` : ''}
+                </div>
+                ${editMode && !isLocked ? `
+                  <button class="stop-del-btn" onclick="event.stopPropagation();deleteStop(${ti}, ${si})" title="Supprimer ce site">
+                    <i class="fas fa-times"></i>
+                  </button>
+                ` : ''}
+                ${editMode && !isLocked ? `<div style="color:var(--muted);font-size:0.75rem"><i class="fas fa-arrows-alt"></i></div>` : ''}
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `;
+    }).join('');
+  } else {
+    toursEl.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted)">Aucune tournée générée.</div>';
+  }
+}
+
+//  GANTT PLANNING 
+function renderGantt(tours) {
+  const container = document.getElementById('gantt-container');
+  const emptyEl   = document.getElementById('gantt-empty');
+  const legendEl  = document.getElementById('gantt-legend');
+  const rangeEl   = document.getElementById('gantt-date-range');
+  if (!container) return;
+
+  function parseGDate(s) {
+    if (!s || !s.match(/^\d{2}\/\d{2}\/\d{4}$/)) return null;
+    const [d, m, y] = s.split('/');
+    return new Date(+y, +m - 1, +d);
+  }
+
+  // Collecter toutes les dates pour calibrer l'axe
+  const allDates = [];
+  (tours || []).forEach(t => {
+    [t.date_min, t.date_max].forEach(s => { const d = parseGDate(s); if (d) allDates.push(d); });
+  });
+
+  if (!allDates.length) {
+    container.innerHTML = '';
+    emptyEl.style.display = 'block';
+    legendEl.innerHTML = '';
+    rangeEl.textContent = '';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+
+  // Bornes : premier jour du mois min, dernier du mois max
+  let tMin = new Date(Math.min(...allDates.map(d => d.getTime())));
+  let tMax = new Date(Math.max(...allDates.map(d => d.getTime())));
+  tMin = new Date(tMin.getFullYear(), tMin.getMonth(), 1);
+  tMax = new Date(tMax.getFullYear(), tMax.getMonth() + 1, 0);
+  const totalMs = tMax - tMin;
+
+  function pct(date) { return Math.max(0, Math.min(100, (date - tMin) / totalMs * 100)); }
+
+  // Liste des mois
+  const months = [];
+  let cur = new Date(tMin);
+  while (cur <= tMax) { months.push(new Date(cur)); cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); }
+
+  rangeEl.textContent = `${tMin.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}  ${tMax.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}`;
+
+  // Ligne verticale "aujourd'hui"
+  const todayInRange = today >= tMin && today <= tMax;
+  const todayLineHtml = todayInRange
+    ? `<div class="gantt-today-line" title="Aujourd'hui" style="left:${pct(today)}%"></div>` : '';
+
+  // Grilles verticales (une par mois)
+  const gridHtml = months.map(m => `<div class="gantt-grid-line" style="left:${pct(m)}%"></div>`).join('');
+
+  // En-tte des mois
+  const monthsHtml = `<div class="gantt-months-bar">${
+    months.map(m => `<div style="position:absolute;left:${pct(m)}%;transform:translateX(-50%);
+      font-size:0.68rem;font-family:'JetBrains Mono',monospace;color:var(--muted);white-space:nowrap;top:4px">
+      ${m.toLocaleDateString('fr-FR',{month:'short',year:'2-digit'})}</div>`).join('')
+  }</div>`;
+
+  // Légende
+  legendEl.innerHTML = tours.map((t, i) => `
+    <div class="gantt-legend-item">
+      <div class="gantt-legend-dot" style="background:${COLORS[i%COLORS.length]}"></div>
+      <span>T${t.tour_num}  ${t.stops.length} arrt${t.stops.length>1?'s':''}</span>
+    </div>`).join('');
+
+  // Lignes de tournées
+  const rowsHtml = tours.map((t, i) => {
+    const color = COLORS[i % COLORS.length];
+    const dMin  = parseGDate(t.date_min);
+    const dMax  = parseGDate(t.date_max);
+    const dProp = parseGDate(t.date_proposed);
+    let trackContent = '';
+
+    if (t.date_proposed === ' Conflit de dates') {
+      trackContent = `<div class="gantt-conflict"> Conflit de dates — fenêtres incompatibles</div>`;
+    } else if (dMin && dMax) {
+      const left  = pct(dMin);
+      const width = Math.max(pct(dMax) - left, 0.4);
+
+      // Marqueur date propose  l'intrieur de la barre
+      let propLine = '';
+      if (dProp && dProp >= dMin && dProp <= dMax) {
+        const propPct = (dProp - dMin) / (dMax - dMin) * 100;
+        propLine = `<div class="gantt-proposed-line" style="left:${propPct}%"></div>`;
+      }
+
+      const label = t.date_proposed && t.date_proposed !== ' dfinir'
+        ? ` ${t.date_proposed}`
+        : `${t.date_min}  ${t.date_max}`;
+
+      trackContent = `
+        <div class="gantt-bar" style="left:${left}%;width:${width}%"
+             title="Fenêtre : ${t.date_min}  ${t.date_max}${t.date_proposed && t.date_proposed!==' dfinir' ? '\nDate propose : '+t.date_proposed : ''}">
+          <div class="gantt-bar-inner" style="background:linear-gradient(135deg,${color}e0,${color}90)">
+            ${propLine}
+            <span class="gantt-bar-label">${label}</span>
+          </div>
+        </div>`;
+    } else {
+      trackContent = `<div class="gantt-nodate">Pas de dates dans le fichier</div>`;
+    }
+
+    return `
+      <div class="gantt-row" title="Cliquer pour voir la tourne" onclick="showSection('results');setTimeout(()=>document.querySelectorAll('.tour-card')[${i}]?.scrollIntoView({behavior:'smooth'}),200)">
+        <div class="gantt-row-label" style="color:${color}">
+          <span><i class="fas fa-route" style="opacity:.7;margin-right:4px"></i>Tournée #${t.tour_num}</span>
+          <small>${t.stops.length} arrt${t.stops.length>1?'s':''}  ${t.total_distance_km} km  ${t.total_time_hours}h</small>
+        </div>
+        <div class="gantt-track">
+          ${gridHtml}
+          ${todayLineHtml}
+          ${trackContent}
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = monthsHtml + rowsHtml;
+}
+
+//  AI ANALYSIS 
+function displayAIAnalysis(aiData) {
+  const contentEl = document.getElementById('ai-content');
+  
+  if (!aiData || !aiData.success) {
+    contentEl.innerHTML = `
+      <div class="card">
+        <div style="text-align:center;padding:2rem;color:var(--muted)">
+          <i class="fas fa-exclamation-circle" style="font-size:2rem;margin-bottom:1rem;color:var(--warn)"></i>
+          <p>${aiData?.message || 'Analyse IA non disponible.'}</p>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const m = aiData.metrics || {};
+  const isFallback = aiData.source === 'python_fallback';
+  const raw = aiData.raw_response || '';
+
+  // Rendu du rapport brut : on parse les sections ## et les lignes
+  function renderReport(text) {
+    if (!text) return '';
+    return text
+      .split('\n')
+      .map(line => {
+        if (line.startsWith('## ') || line.startsWith('# ')) {
+          const content = line.replace(/^#+\s*/, '');
+          return `<div style="font-size:0.95rem;font-weight:700;color:var(--fg);
+                  margin:1.2rem 0 0.5rem;border-left:3px solid var(--p);padding-left:0.7rem">${content}</div>`;
+        }
+        if (line.startsWith('---')) {
+          return '<hr style="border-color:var(--brd);margin:1rem 0">';
+        }
+        if (line.trim() === '') return '<br>';
+        // Colorier les icnes d'tat
+        let colored = line
+          .replace(/^()/g, '<span style="color:var(--ok)">$1</span>')
+          .replace(/^(|)/g, '<span style="color:var(--warn)">$1</span>')
+          .replace(/^(|)/g, '<span style="color:var(--info)">$1</span>')
+          .replace(/^(R\d+\.)/g, '<strong style="color:var(--p)">$1</strong>');
+        return `<div style="font-size:0.85rem;line-height:1.7;color:var(--muted);padding:0.1rem 0">${colored}</div>`;
+      })
+      .join('');
+  }
+
+  contentEl.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <i class="fas fa-brain card-icon"></i> Rapport Expert Logistique
+        </div>
+        ${isFallback ? `
+          <span style="background:rgba(245,158,11,0.15);color:var(--warn);border:1px solid rgba(245,158,11,0.4);
+                padding:0.3rem 0.8rem;border-radius:20px;font-size:0.75rem;font-weight:600">
+            <i class="fas fa-calculator"></i> Analyse automatique (Ollama indisponible)
+          </span>` : `
+          <span style="background:rgba(59,130,246,0.15);color:var(--info);border:1px solid rgba(59,130,246,0.4);
+                padding:0.3rem 0.8rem;border-radius:20px;font-size:0.75rem;font-weight:600">
+            <i class="fas fa-robot"></i> Analyse IA (${(aiData.source || 'ollama').toUpperCase()})
+          </span>`}
+      </div>
+      
+      ${m.total_tours ? `
+      <div class="ai-metrics-grid">
+        <div class="ai-metric">
+          <div class="ai-metric-val">${m.total_tours}</div>
+          <div class="ai-metric-lbl">Tournées</div>
+        </div>
+        <div class="ai-metric">
+          <div class="ai-metric-val">${m.total_km}</div>
+          <div class="ai-metric-lbl">km total</div>
+        </div>
+        <div class="ai-metric">
+          <div class="ai-metric-val">${m.avg_h}</div>
+          <div class="ai-metric-lbl">h / tourne</div>
+        </div>
+        <div class="ai-metric">
+          <div class="ai-metric-val">${m.efficiency_kmh}</div>
+          <div class="ai-metric-lbl">km/h comm.</div>
+        </div>
+      </div>` : ''}
+      
+      <div style="padding:0.5rem 0">${renderReport(raw)}</div>
+
+      ${_buildTechExplanationCard()}
+    </div>
+  `;
+}
+
+function _buildTechExplanationCard() {
+  const data = editedTours ? {...currentResult, tours: editedTours} : currentResult;
+  if (!data?.tours?.length) return '';
+
+  const maxH = parseFloat(document.getElementById('nuit-max-hours')?.value) || 8;
+
+  function parseD(s) {
+    if (!s || typeof s !== 'string') return null;
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? new Date(+m[3], +m[2]-1, +m[1]) : null;
+  }
+
+  const toursWithDates = data.tours.filter(t => {
+    const dp = t.date_proposed;
+    return dp && dp !== 'A definir' && !dp.startsWith('Conflit') && parseD(dp);
+  });
+
+  let html = `<div style="margin-top:1rem;border-top:1px solid var(--brd);padding-top:1rem">
+    <div style="font-size:0.95rem;font-weight:700;color:var(--fg);margin-bottom:0.8rem;border-left:3px solid var(--info);padding-left:0.7rem">
+      <i class="fas fa-hard-hat" style="color:var(--info);margin-right:6px"></i>Calcul du nombre de techniciens nécessaires
+    </div>`;
+
+  if (toursWithDates.length > 0) {
+    // Calcul détaillé avec dates
+    const dayMap = {};
+    const tourDays = {};
+
+    toursWithDates.forEach(t => {
+      const start = parseD(t.date_proposed);
+      if (!start) return;
+      const totalH = t.total_time_hours || 0;
+      const nbDays = Math.max(1, Math.ceil(totalH / maxH));
+      const days = [];
+      let dayCount = 0;
+      let offset = 0;
+      while (dayCount < nbDays && offset < nbDays + 14) {
+        const day = new Date(start);
+        day.setDate(day.getDate() + offset);
+        offset++;
+        if (day.getDay() === 0 || day.getDay() === 6) continue;
+        const key = day.toISOString().slice(0, 10);
+        dayMap[key] = (dayMap[key] || 0) + 1;
+        days.push(key);
+        dayCount++;
+      }
+      tourDays[t.tour_num] = { start: t.date_proposed, totalH, nbDays, days };
+    });
+
+    const maxConcurrent = Math.max(0, ...Object.values(dayMap));
+    const peakDay = Object.entries(dayMap).find(([k, v]) => v === maxConcurrent);
+    const peakDate = peakDay ? peakDay[0].split('-').reverse().join('/') : '?';
+
+    html += `<div style="font-size:0.82rem;color:var(--muted);line-height:1.8">
+      <div style="margin-bottom:0.5rem"><strong style="color:var(--fg)">Méthode :</strong> Analyse des chevauchements de dates</div>
+      <div style="margin-bottom:0.3rem">• Heures max par jour de travail : <strong>${maxH}h</strong></div>
+      <div style="margin-bottom:0.3rem">• ${toursWithDates.length} tournée${toursWithDates.length > 1 ? 's' : ''} avec date proposée analysée${toursWithDates.length > 1 ? 's' : ''}</div>
+      <div style="margin-bottom:0.8rem">• Jour de pointe : <strong>${peakDate}</strong> avec <strong style="color:var(--info)">${maxConcurrent} tournée${maxConcurrent > 1 ? 's' : ''} simultanée${maxConcurrent > 1 ? 's' : ''}</strong></div>
+
+      <div style="font-size:0.78rem;background:var(--inp);border-radius:8px;padding:0.6rem 0.8rem;margin-bottom:0.5rem">
+        <div style="font-weight:600;color:var(--fg);margin-bottom:0.4rem">Détail par tournée :</div>`;
+
+    Object.entries(tourDays).forEach(([tnum, info]) => {
+      const color = COLORS[(tnum - 1) % COLORS.length];
+      html += `<div style="display:flex;align-items:center;gap:0.5rem;padding:0.15rem 0">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color}"></span>
+        <span>T${tnum} : départ ${info.start}, ${info.totalH}h total → <strong>${info.nbDays} jour${info.nbDays > 1 ? 's' : ''}</strong> ouvrés</span>
+      </div>`;
+    });
+
+    html += `</div>
+      <div style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);border-radius:8px;padding:0.6rem 0.8rem;margin-top:0.5rem">
+        <i class="fas fa-info-circle" style="color:var(--info);margin-right:4px"></i>
+        <strong style="color:var(--info)">${maxConcurrent} technicien${maxConcurrent > 1 ? 's' : ''}</strong> nécessaire${maxConcurrent > 1 ? 's' : ''} — c'est le maximum de tournées se déroulant en même temps (le ${peakDate}).
+      </div>
+    </div>`;
+  } else {
+    // Pas de dates → fallback
+    const nbTours = data.tours.length;
+    html += `<div style="font-size:0.82rem;color:var(--muted);line-height:1.8">
+      <div style="margin-bottom:0.5rem"><strong style="color:var(--fg)">Méthode :</strong> Estimation sans dates</div>
+      <div style="margin-bottom:0.3rem">• Aucune date proposée disponible pour les tournées</div>
+      <div style="margin-bottom:0.3rem">• Impossible de calculer les chevauchements</div>
+      <div style="margin-bottom:0.5rem">• Hypothèse conservatrice : toutes les tournées pourraient être simultanées</div>
+      <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:0.6rem 0.8rem">
+        <i class="fas fa-exclamation-triangle" style="color:var(--warn);margin-right:4px"></i>
+        <strong style="color:var(--warn)">${nbTours} technicien${nbTours > 1 ? 's' : ''}</strong> (estimation haute) — ajoutez des colonnes <code>date_min</code> / <code>date_max</code> dans votre Excel pour un calcul précis.
+      </div>
+    </div>`;
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function displayDateGroups(dateGroups) {
+  const card = document.getElementById('date-groups-card');
+  const listEl = document.getElementById('date-groups-list');
+  if (!dateGroups || dateGroups.length === 0) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  listEl.innerHTML = dateGroups.map(g => `
+    <div class="geocode-item success">
+      <div class="geocode-header"><span class="geocode-site">Groupe #${g.group_num}</span><span class="geocode-status success">${g.site_count} sites</span></div>
+      <div class="geocode-addresses">
+        <div><span class="geocode-label">Priode :</span><span class="geocode-value">${g.date_min || 'Non spcifie'}  ${g.date_max || 'Non spcifie'}</span></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+//  MAP 
+function initMap() {
+  map = L.map('map').setView([43.6047, 1.4442], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: ' OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+  if (currentResult) drawMap(currentResult);
+}
+
+function drawMap(data) {
+  if (!map) return;
+  markerLayer.clearLayers();
+  routeLayer.clearLayers();
+  const bounds = [];
+  const depot = data.depot;
+  const depotIcon = L.divIcon({
+    html: `<div style="width:26px;height:26px;background:#ef4444;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div>`,
+    className: '', iconSize: [26,26], iconAnchor: [13,13]
+  });
+  L.marker([depot.lat, depot.lon], {icon: depotIcon}).bindPopup(`<b> DPT</b><br>${depot.address}`).addTo(markerLayer);
+  bounds.push([depot.lat, depot.lon]);
+  
+  const toursToShow = editedTours || data.tours;
+  toursToShow.forEach((tour, ti) => {
+    if (mapFilter !== 'all' && mapFilter !== tour.tour_num) return;
+    const color = COLORS[ti % COLORS.length];
+    if (tour.route_coords?.length > 1) {
+      L.polyline(tour.route_coords, {color, weight: 4, opacity: 0.8})
+        .bindPopup(`<b>Tournée #${tour.tour_num}</b><br>${tour.total_distance_km} km — ${tour.total_time_hours} h`)
+        .addTo(routeLayer);
+    }
+    tour.stops.forEach((stop, si) => {
+      const icon = L.divIcon({
+        html: `<div style="width:30px;height:30px;background:${color};border-radius:50%;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:11px">${si+1}</div>`,
+        className: '', iconSize: [30,30], iconAnchor: [15,15]
+      });
+      L.marker([stop.lat, stop.lon], {icon})
+        .bindPopup(`<b>T${tour.tour_num}  Arrt ${si+1}</b><br><b>${stop.site}</b><br>${stop.address}<br>${stop.ville}`)
+        .addTo(markerLayer);
+      bounds.push([stop.lat, stop.lon]);
+    });
+  });
+  if (bounds.length) map.fitBounds(bounds, {padding: [50, 50]});
+}
+
+function filterMap(filter) {
+  mapFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (currentResult) drawMap(currentResult);
+}
+
+//  UTILS 
+function showAlert(msg, type, containerId) {
+  const alertId = containerId || 'results-alerts';
+  const el = document.getElementById(alertId);
+  if (!el) return;
+  const alert = document.createElement('div');
+  alert.className = `alert alert-${type}`;
+  alert.innerHTML = `<i class="fas fa-${type === 'ok' ? 'check-circle' : type === 'err' ? 'times-circle' : 'exclamation-circle'} alert-icon"></i><span>${msg}</span>`;
+  el.appendChild(alert);
+  setTimeout(() => alert.remove(), 5000);
+}
+
+function showOverlay(title, status) {
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('overlay-title').textContent = title;
+  document.getElementById('overlay-status').textContent = status;
+  document.getElementById('overlay-progress').style.width = '0%';
+}
+
+function updateOverlayStatus(status) {
+  document.getElementById('overlay-status').textContent = status;
+}
+
+function hideOverlay() {
+  closeProgressStream();
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('overlay-progress').style.width = '0%';
+}
+function updateProgress(p) {
+  const fill = document.getElementById('overlay-progress');
+  fill.classList.remove('indeterminate');
+  fill.style.width = p + '%';
+}
+
+async function downloadExcel() {
+  const data = editedTours ? {...currentResult, tours: editedTours} : currentResult;
+  if (!data?.output_file_base64) { showAlert('Aucun fichier disponible', 'err'); return; }
+  try {
+    const bin = atob(data.output_file_base64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `tournées_${new Date().toISOString().slice(0,10)}.xlsx`;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+    showAlert('Excel tlcharg!', 'ok');
+  } catch (e) { showAlert('Erreur: ' + e.message, 'err'); }
+}
+
+function resetAll() {
+  currentSessionId = null; geocodeResults = null; currentResult = null; editedTours = null;
+  editMode = false; pendingMove = null; lockedTours = new Set(); modifiedTours = new Set();
+  splitMode = 'manual';
+  // Reset column mapper
+  _colMapping = null; _colPreview = []; _colAvailable = []; _colFieldsMeta = {}; _colAutoSugg = {};
+  document.getElementById('col-mapper-card').style.display = 'none';
+  document.getElementById('col-mapper-content').style.display   = 'none';
+  document.getElementById('col-mapper-confirmed').style.display = 'none';
+  document.getElementById('btn-geocode').disabled = true;
+
+  showSection('upload'); updateSteps(1);
+  document.getElementById('upload-file').value = '';
+  ['results-alerts','val-banner','val-stats-row','val-tabs','val-tab-content',
+   'val-alerts','results-stats','tours-list'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+  const proc = document.getElementById('btn-proceed');
+  if (proc) { proc.disabled = true; proc.innerHTML = '<i class="fas fa-cogs"></i> Continuer vers l\'optimisation'; }
+  document.getElementById('issues-card').style.display = 'none';
+}
+
+// ============ COSTS ESTIMATION ============
+function calculateCosts() {
+  const data = editedTours ? {...currentResult, tours: editedTours} : currentResult;
+  if (!data || !data.tours || data.tours.length === 0) {
+    showAlert('Lancez d\'abord une optimisation', 'err');
+    return;
+  }
+
+  const consumption = parseFloat(document.getElementById('cost-consumption').value) || 7.5;
+  const fuelPrice = parseFloat(document.getElementById('cost-fuel-price').value) || 1.75;
+  const tollPer100km = parseFloat(document.getElementById('cost-toll').value) || 8.5;
+  const hotelPrice = parseFloat(document.getElementById('cost-hotel').value) || 70;
+  const maxDayHours = parseFloat(document.getElementById('cost-max-day-hours').value) || 8;
+
+  let totalFuel = 0, totalToll = 0, totalHotel = 0, totalKm = 0, totalNights = 0;
+  const tourCosts = [];
+
+  data.tours.forEach((tour, idx) => {
+    const km = tour.total_distance_km || 0;
+    const hours = tour.total_time_hours || 0;
+
+    // Carburant
+    const fuel = (km / 100) * consumption * fuelPrice;
+    // Peage
+    const toll = (km / 100) * tollPer100km;
+    // Nuitees : si la durée depasse maxDayHours
+    let nights = 0;
+    if (hours > maxDayHours) {
+      nights = Math.ceil(hours / maxDayHours) - 1;
+    }
+    const hotel = nights * hotelPrice;
+
+    const tourTotal = fuel + toll + hotel;
+
+    tourCosts.push({
+      idx: idx + 1,
+      km: km,
+      hours: hours,
+      fuel: fuel,
+      toll: toll,
+      nights: nights,
+      hotel: hotel,
+      total: tourTotal
+    });
+
+    totalFuel += fuel;
+    totalToll += toll;
+    totalHotel += hotel;
+    totalKm += km;
+    totalNights += nights;
+  });
+
+  const grandTotal = totalFuel + totalToll + totalHotel;
+
+  // Affichage stats globales
+  document.getElementById('costs-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-value">${grandTotal.toFixed(0)} EUR</div><div class="stat-label">Cout total</div></div>
+    <div class="stat-card"><div class="stat-value">${totalFuel.toFixed(0)} EUR</div><div class="stat-label">Carburant</div></div>
+    <div class="stat-card"><div class="stat-value">${totalToll.toFixed(0)} EUR</div><div class="stat-label">Peages</div></div>
+    <div class="stat-card"><div class="stat-value">${totalHotel.toFixed(0)} EUR</div><div class="stat-label">Hotel (${totalNights} nuit${totalNights > 1 ? 's' : ''})</div></div>
+    <div class="stat-card"><div class="stat-value">${totalKm.toFixed(0)} km</div><div class="stat-label">Distance totale</div></div>
+    <div class="stat-card"><div class="stat-value">${data.tours.length}</div><div class="stat-label">Tournees</div></div>
+  `;
+
+  // Detail par tournée
+  let detailHTML = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem;font-family:\'JetBrains Mono\',monospace">';
+  detailHTML += '<thead><tr style="border-bottom:1px solid var(--brd);color:var(--muted);text-align:left">';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Tournee</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Km</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Durée</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Carburant</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Peage</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Nuitees</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem">Hotel</th>';
+  detailHTML += '<th style="padding:0.6rem 0.8rem;color:var(--p);font-weight:700">Total</th>';
+  detailHTML += '</tr></thead><tbody>';
+
+  tourCosts.forEach(tc => {
+    detailHTML += `<tr style="border-bottom:1px solid var(--brd)">`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem;font-weight:600;color:var(--p)">T${tc.idx}</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">${tc.km.toFixed(1)}</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">${tc.hours.toFixed(1)}h</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">${tc.fuel.toFixed(2)} EUR</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">${tc.toll.toFixed(2)} EUR</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">
+      <input type="number" value="${tc.nights}" min="0" max="30" style="width:50px;padding:2px 6px;height:28px;text-align:center"
+        onchange="updateTourNights(${tc.idx - 1}, this.value)" data-tour-idx="${tc.idx - 1}">
+    </td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem">${tc.hotel.toFixed(2)} EUR</td>`;
+    detailHTML += `<td style="padding:0.5rem 0.8rem;font-weight:700;color:var(--p)">${tc.total.toFixed(2)} EUR</td>`;
+    detailHTML += `</tr>`;
+  });
+
+  detailHTML += '</tbody></table></div>';
+  document.getElementById('costs-detail').innerHTML = detailHTML;
+
+  document.getElementById('costs-empty').style.display = 'none';
+  document.getElementById('costs-results').style.display = 'block';
+
+  // Stocker pour export et recalcul
+  window._costData = { tourCosts, consumption, fuelPrice, tollPer100km, hotelPrice, maxDayHours };
+}
+
+function updateTourNights(tourIdx, newNights) {
+  if (!window._costData) return;
+  const cd = window._costData;
+  const tc = cd.tourCosts[tourIdx];
+  if (!tc) return;
+
+  tc.nights = parseInt(newNights) || 0;
+  tc.hotel = tc.nights * cd.hotelPrice;
+  tc.total = tc.fuel + tc.toll + tc.hotel;
+
+  // Recalculer totaux
+  let totalFuel = 0, totalToll = 0, totalHotel = 0, totalKm = 0, totalNights = 0;
+  cd.tourCosts.forEach(t => {
+    totalFuel += t.fuel;
+    totalToll += t.toll;
+    totalHotel += t.hotel;
+    totalKm += t.km;
+    totalNights += t.nights;
+  });
+  const grandTotal = totalFuel + totalToll + totalHotel;
+
+  document.getElementById('costs-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-value">${grandTotal.toFixed(0)} EUR</div><div class="stat-label">Cout total</div></div>
+    <div class="stat-card"><div class="stat-value">${totalFuel.toFixed(0)} EUR</div><div class="stat-label">Carburant</div></div>
+    <div class="stat-card"><div class="stat-value">${totalToll.toFixed(0)} EUR</div><div class="stat-label">Peages</div></div>
+    <div class="stat-card"><div class="stat-value">${totalHotel.toFixed(0)} EUR</div><div class="stat-label">Hotel (${totalNights} nuit${totalNights > 1 ? 's' : ''})</div></div>
+    <div class="stat-card"><div class="stat-value">${totalKm.toFixed(0)} km</div><div class="stat-label">Distance totale</div></div>
+    <div class="stat-card"><div class="stat-value">${cd.tourCosts.length}</div><div class="stat-label">Tournees</div></div>
+  `;
+
+  // Mettre a jour la ligne du tableau
+  const row = document.querySelector(`[data-tour-idx="${tourIdx}"]`).closest('tr');
+  if (row) {
+    const cells = row.querySelectorAll('td');
+    cells[6].textContent = tc.hotel.toFixed(2) + ' EUR';
+    cells[7].textContent = tc.total.toFixed(2) + ' EUR';
+    cells[7].style.color = 'var(--p)';
+    cells[7].style.fontWeight = '700';
+  }
+}
+
+function downloadCostsExcel() {
+  if (!window._costData) { showAlert('Calculez les couts d\'abord', 'err'); return; }
+  const cd = window._costData;
+  let csv = 'Tournee;Km;Durée (h);Carburant (EUR);Peage (EUR);Nuitees;Hotel (EUR);Total (EUR)\n';
+  cd.tourCosts.forEach(tc => {
+    csv += `T${tc.idx};${tc.km.toFixed(1)};${tc.hours.toFixed(1)};${tc.fuel.toFixed(2)};${tc.toll.toFixed(2)};${tc.nights};${tc.hotel.toFixed(2)};${tc.total.toFixed(2)}\n`;
+  });
+  const totals = cd.tourCosts.reduce((acc, t) => ({
+    km: acc.km + t.km, fuel: acc.fuel + t.fuel, toll: acc.toll + t.toll,
+    nights: acc.nights + t.nights, hotel: acc.hotel + t.hotel, total: acc.total + t.total
+  }), {km:0, fuel:0, toll:0, nights:0, hotel:0, total:0});
+  csv += `TOTAL;${totals.km.toFixed(1)};;${totals.fuel.toFixed(2)};${totals.toll.toFixed(2)};${totals.nights};${totals.hotel.toFixed(2)};${totals.total.toFixed(2)}\n`;
+
+  const blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `couts_tournées_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showAlert('Export CSV telecharge!', 'ok');
+}
+
+// ============ NUITEES CONSEILLEES ============
+function _haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function computeNuitees() {
+  const data = editedTours ? {...currentResult, tours: editedTours} : currentResult;
+  if (!data || !data.tours || !data.depot) return;
+
+  const maxH = parseFloat(document.getElementById('nuit-max-hours').value) || 8;
+  const hotelPrice = parseFloat(document.getElementById('nuit-hotel-price').value) || 70;
+  const consumption = parseFloat(document.getElementById('nuit-consumption').value) || 7.5;
+  const fuelPrice = parseFloat(document.getElementById('nuit-fuel-price').value) || 1.75;
+  const tollPer100 = parseFloat(document.getElementById('nuit-toll').value) || 8.5;
+  const depotLat = data.depot.lat;
+  const depotLon = data.depot.lon;
+
+  // Facteur route ≈ 1.3x la distance à vol d'oiseau
+  const ROAD_FACTOR = 1.3;
+
+  const allTourAnalysis = [];
+  let totalRecommended = 0;
+
+  data.tours.forEach((tour, ti) => {
+    const totalH = tour.total_time_hours || 0;
+    if (totalH <= maxH) return; // Pas besoin de nuitée
+
+    const stops = tour.stops || [];
+    if (stops.length < 2) return;
+
+    const nbNights = Math.ceil(totalH / maxH) - 1;
+    const avgHPerDay = totalH / (nbNights + 1);
+
+    // Pour chaque nuitée potentielle, trouver le stop le plus logique
+    // (celui qui se situe environ à avgHPerDay * (n) du début)
+    const nightAnalysis = [];
+
+    for (let n = 1; n <= nbNights; n++) {
+      // Le stop "coupure" est approximativement à la proportion n/(nbNights+1) de la tournée
+      const targetIdx = Math.min(Math.round(stops.length * n / (nbNights + 1)) - 1, stops.length - 2);
+      const stopA = stops[targetIdx];
+      const stopB = stops[Math.min(targetIdx + 1, stops.length - 1)];
+
+      if (!stopA?.lat || !stopA?.lon) continue;
+
+      // Distance vol d'oiseau stop → dépôt × facteur route × 2 (aller-retour)
+      const distStopDepotKm = _haversineKm(stopA.lat, stopA.lon, depotLat, depotLon) * ROAD_FACTOR;
+      const roundTripKm = distStopDepotKm * 2;
+
+      // Coût du retour au dépôt
+      const fuelCostReturn = (roundTripKm / 100) * consumption * fuelPrice;
+      const tollCostReturn = (roundTripKm / 100) * tollPer100;
+      const returnCost = fuelCostReturn + tollCostReturn;
+
+      // Temps supplémentaire pour le retour (estimé à 80km/h moyen)
+      const returnTimeH = roundTripKm / 80;
+
+      // Coût de la nuitée
+      const nightCost = hotelPrice;
+
+      // Économie si nuitée (on ne fait pas l'aller-retour)
+      const saving = returnCost - nightCost;
+      const isWorth = saving > 0;
+
+      nightAnalysis.push({
+        nightNum: n,
+        stopIdx: targetIdx,
+        stopName: stopA.site || stopA.address || `Stop ${targetIdx + 1}`,
+        stopVille: stopA.ville || '',
+        distDepotKm: Math.round(distStopDepotKm),
+        roundTripKm: Math.round(roundTripKm),
+        returnCost: returnCost,
+        returnTimeH: returnTimeH,
+        nightCost: nightCost,
+        saving: saving,
+        isWorth: isWorth
+      });
+
+      if (isWorth) totalRecommended++;
+    }
+
+    if (nightAnalysis.length > 0) {
+      allTourAnalysis.push({
+        tourNum: tour.tour_num,
+        totalH: totalH,
+        nbNights: nbNights,
+        nights: nightAnalysis
+      });
+    }
+  });
+
+  const card = document.getElementById('nuitees-card');
+  const summary = document.getElementById('nuitees-summary');
+  const detail = document.getElementById('nuitees-detail');
+
+  if (allTourAnalysis.length === 0) {
+    card.style.display = 'none';
+    return;
+  }
+
+  card.style.display = 'block';
+
+  const totalNights = allTourAnalysis.reduce((s, t) => s + t.nbNights, 0);
+  summary.innerHTML = `<strong>${totalNights} nuitée${totalNights > 1 ? 's' : ''}</strong> potentielle${totalNights > 1 ? 's' : ''} détectée${totalNights > 1 ? 's' : ''} sur <strong>${allTourAnalysis.length} tournée${allTourAnalysis.length > 1 ? 's' : ''}</strong> — <span style="color:var(--ok)">${totalRecommended} rentable${totalRecommended > 1 ? 's' : ''}</span>, <span style="color:var(--err)">${totalNights - totalRecommended} non rentable${totalNights - totalRecommended > 1 ? 's' : ''}</span>`;
+
+  let html = '<div style="padding:0 1rem 1rem">';
+
+  allTourAnalysis.forEach(ta => {
+    const color = COLORS[(ta.tourNum - 1) % COLORS.length];
+    html += `<div style="margin-bottom:1.2rem">`;
+    html += `<div style="font-weight:700;font-size:0.85rem;margin-bottom:0.5rem;display:flex;align-items:center;gap:0.5rem">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color}"></span>
+      TOURNÉE #${ta.tourNum} <span style="font-weight:400;color:var(--muted)">(${ta.totalH}h — ${ta.nbNights} nuitée${ta.nbNights > 1 ? 's' : ''})</span>
+    </div>`;
+
+    html += '<div style="display:flex;flex-direction:column;gap:0.5rem">';
+    ta.nights.forEach(n => {
+      const icon = n.isWorth ? 'fa-check-circle' : 'fa-times-circle';
+      const iconColor = n.isWorth ? 'var(--ok)' : 'var(--err)';
+      const verdict = n.isWorth
+        ? `<span style="color:var(--ok);font-weight:600">Nuitée rentable — économie de ${n.saving.toFixed(0)}€</span>`
+        : `<span style="color:var(--err);font-weight:600">Retour au dépôt préférable — surcoût nuitée de ${Math.abs(n.saving).toFixed(0)}€</span>`;
+
+      html += `
+        <div style="background:var(--inp);border-radius:8px;padding:0.7rem 1rem;font-size:0.78rem;border-left:3px solid ${iconColor}">
+          <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.4rem">
+            <i class="fas ${icon}" style="color:${iconColor}"></i>
+            <strong>Nuit ${n.nightNum}</strong> après <em>${_esc(n.stopName)}</em>${n.stopVille ? ` (${_esc(n.stopVille)})` : ''}
+          </div>
+          <div style="display:flex;gap:2rem;flex-wrap:wrap;color:var(--muted);margin-bottom:0.3rem">
+            <span><i class="fas fa-road" style="opacity:.7"></i> ${n.distDepotKm} km du dépôt</span>
+            <span><i class="fas fa-car" style="opacity:.7"></i> Aller-retour : ${n.roundTripKm} km (≈${n.returnTimeH.toFixed(1)}h)</span>
+          </div>
+          <div style="display:flex;gap:2rem;flex-wrap:wrap;font-size:0.75rem">
+            <span><i class="fas fa-bed" style="color:var(--info);margin-right:3px"></i> Coût nuitée : <strong>${n.nightCost.toFixed(0)}€</strong></span>
+            <span><i class="fas fa-gas-pump" style="color:var(--warn);margin-right:3px"></i> Coût retour dépôt : <strong>${n.returnCost.toFixed(0)}€</strong> (carburant + péage)</span>
+          </div>
+          <div style="margin-top:0.4rem">${verdict}</div>
+        </div>`;
+    });
+    html += '</div></div>';
+  });
+
+  html += '</div>';
+  detail.innerHTML = html;
+}
+
+// ============ MULTI-DEPOT ============
+function addDepot() {
+  const list = document.getElementById('depot-list');
+  const count = list.querySelectorAll('.depot-row').length;
+  const row = document.createElement('div');
+  row.className = 'depot-row';
+  row.innerHTML = `
+    <input type="text" class="depot-input" placeholder="Nom du depot ${count + 1}">
+    <button class="depot-rm" onclick="this.parentElement.remove();syncDepotValue()" title="Supprimer"><i class="fas fa-times"></i></button>
+  `;
+  list.appendChild(row);
+  syncDepotValue();
+}
+
+function syncDepotValue() {
+  const inputs = document.querySelectorAll('.depot-input');
+  const first = inputs[0];
+  if (first) document.getElementById('upload-depot').value = first.value.trim();
+  // Update primary badge
+  document.querySelectorAll('.depot-row').forEach((row, i) => {
+    let badge = row.querySelector('.depot-primary');
+    if (i === 0 && !badge) {
+      const span = document.createElement('span');
+      span.className = 'depot-primary';
+      span.innerHTML = '<i class="fas fa-star"></i> Principal';
+      row.appendChild(span);
+    } else if (i > 0 && badge) badge.remove();
+  });
+}
+
+// ============ TECHNICIANS ============
+const TECH_COLORS = ['#dc2626','#3b82f6','#10b981','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#84cc16'];
+
+async function loadTechnicians() {
+  try {
+    const resp = await fetch('/api/technicians');
+    const data = await resp.json();
+    if (data.success) {
+      technicians = data.technicians;
+      renderTechnicians();
+    }
+  } catch (e) {
+    console.warn('Chargement techniciens échoué:', e);
+  }
+}
+
+async function addTechnician() {
+  const fn = document.getElementById('tech-firstname').value.trim();
+  const ln = document.getElementById('tech-lastname').value.trim();
+  const addr = document.getElementById('tech-address').value.trim();
+  const skills = document.getElementById('tech-skills').value.trim();
+  const icon = document.getElementById('tech-icon').value;
+
+  if (!fn || !ln) { showAlert('Prenom et nom requis', 'warn'); return; }
+
+  const btn = document.querySelector('#section-technicians .btn-primary');
+  const origHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Geocodage...';
+
+  try {
+    const resp = await fetch('/api/technicians', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        firstname: fn,
+        lastname: ln,
+        address: addr,
+        skills: skills.split(',').map(s => s.trim()).filter(Boolean),
+        icon: icon
+      })
+    });
+    const data = await resp.json();
+
+    if (!data.success) {
+      showAlert('Erreur: ' + (data.error || 'Erreur inconnue'), 'err');
+      return;
+    }
+
+    technicians = data.technicians;
+
+    const tech = data.technician;
+    if (tech.geocode_status === 'ok') {
+      showAlert(`${fn} ${ln} ajouté (${tech.lat.toFixed(4)}, ${tech.lon.toFixed(4)})`, 'ok');
+    } else if (tech.geocode_status === 'echec') {
+      showAlert(`${fn} ${ln} ajouté mais geocodage échoué - vérifiez l'adresse`, 'warn');
+    } else {
+      showAlert(`${fn} ${ln} ajouté (sans adresse)`, 'ok');
+    }
+
+    document.getElementById('tech-firstname').value = '';
+    document.getElementById('tech-lastname').value = '';
+    document.getElementById('tech-address').value = '';
+    document.getElementById('tech-skills').value = '';
+    renderTechnicians();
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHTML;
+  }
+}
+
+async function deleteTechnician(id) {
+  try {
+    const resp = await fetch(`/api/technicians/${id}`, { method: 'DELETE' });
+    const data = await resp.json();
+    if (data.success) {
+      technicians = data.technicians;
+      renderTechnicians();
+      showAlert('Technicien supprimé', 'ok');
+    } else {
+      showAlert('Erreur: ' + (data.error || ''), 'err');
+    }
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+function renderTechnicians() {
+  const el = document.getElementById('tech-list');
+  const countEl = document.getElementById('tech-count');
+  if (countEl) countEl.textContent = technicians.length;
+
+  if (!technicians.length) {
+    el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--muted);grid-column:1/-1"><i class="fas fa-user-slash" style="font-size:2rem;margin-bottom:0.8rem;display:block"></i>Aucun technicien enregistré</div>';
+    return;
+  }
+
+  el.innerHTML = technicians.map((t, i) => {
+    const color = TECH_COLORS[i % TECH_COLORS.length];
+    const geoIcon = t.geocode_status === 'ok' ? 'fa-check-circle' : t.geocode_status === 'echec' ? 'fa-exclamation-triangle' : 'fa-question-circle';
+    const geoColor = t.geocode_status === 'ok' ? '#10b981' : t.geocode_status === 'echec' ? '#f59e0b' : '#6b7280';
+    const geoTitle = t.geocode_status === 'ok' ? `Geocode: ${t.lat?.toFixed(4)}, ${t.lon?.toFixed(4)}` : t.geocode_status === 'echec' ? 'Geocodage échoué' : 'Non geocode';
+    return `
+      <div class="tech-card">
+        <button class="tech-del" onclick="deleteTechnician(${t.id})" title="Supprimer"><i class="fas fa-times"></i></button>
+        <div class="tech-top">
+          <div class="tech-avatar" style="background:${color}">
+            <i class="fas ${t.icon || 'fa-hard-hat'}"></i>
+          </div>
+          <div>
+            <div class="tech-name">${_esc(t.firstname)} ${_esc(t.lastname)}</div>
+            <div class="tech-addr">
+              <i class="fas fa-map-marker-alt" style="margin-right:4px"></i>${_esc(t.address || 'Adresse non renseignée')}
+              <i class="fas ${geoIcon}" style="margin-left:6px;color:${geoColor};font-size:0.75rem" title="${geoTitle}"></i>
+            </div>
+          </div>
+        </div>
+        <div class="tech-skills">
+          ${(t.skills||[]).map(s => `<span class="tech-skill">${_esc(s)}</span>`).join('')}
+          ${!(t.skills||[]).length ? '<span style="font-size:0.73rem;color:var(--muted)">Aucune competence</span>' : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ============ DEPOTS (PARAMETRES) ============
+async function loadDepots() {
+  try {
+    const resp = await fetch('/api/depots');
+    const data = await resp.json();
+    if (data.success) {
+      depots = data.depots;
+      renderDepots();
+      syncDepotsToUpload();
+    }
+  } catch (e) {
+    console.warn('Chargement depots échoué:', e);
+  }
+}
+
+async function addDepotParam() {
+  const name = document.getElementById('depot-name').value.trim();
+  const address = document.getElementById('depot-address').value.trim();
+  const ville = document.getElementById('depot-ville').value.trim();
+
+  if (!name) { showAlert('Nom du depot requis', 'warn'); return; }
+
+  const btn = document.querySelector('#section-parametres .btn-primary');
+  const origHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Geocodage...';
+
+  try {
+    const resp = await fetch('/api/depots', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, address, ville })
+    });
+    const data = await resp.json();
+
+    if (!data.success) {
+      showAlert('Erreur: ' + (data.error || 'Erreur inconnue'), 'err');
+      return;
+    }
+
+    depots = data.depots;
+    const dep = data.depot;
+    if (dep.geocode_status === 'ok') {
+      showAlert(`Depot "${name}" ajouté (${dep.lat.toFixed(4)}, ${dep.lon.toFixed(4)})`, 'ok');
+    } else if (dep.geocode_status === 'echec') {
+      showAlert(`Depot "${name}" ajouté mais geocodage échoué`, 'warn');
+    } else {
+      showAlert(`Depot "${name}" ajouté (sans adresse)`, 'ok');
+    }
+
+    document.getElementById('depot-name').value = '';
+    document.getElementById('depot-address').value = '';
+    document.getElementById('depot-ville').value = '';
+    renderDepots();
+    syncDepotsToUpload();
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHTML;
+  }
+}
+
+async function deleteDepotParam(id) {
+  try {
+    const resp = await fetch(`/api/depots/${id}`, { method: 'DELETE' });
+    const data = await resp.json();
+    if (data.success) {
+      depots = data.depots;
+      renderDepots();
+      syncDepotsToUpload();
+      showAlert('Depot supprimé', 'ok');
+    } else {
+      showAlert('Erreur: ' + (data.error || ''), 'err');
+    }
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+async function setDepotPrimary(id) {
+  try {
+    const resp = await fetch(`/api/depots/${id}/primary`, { method: 'PUT' });
+    const data = await resp.json();
+    if (data.success) {
+      depots = data.depots;
+      renderDepots();
+      syncDepotsToUpload();
+    }
+  } catch (e) {
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+function renderDepots() {
+  const el = document.getElementById('depot-param-list');
+  const countEl = document.getElementById('depot-count');
+  if (countEl) countEl.textContent = depots.length;
+
+  if (!depots.length) {
+    el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--muted);grid-column:1/-1"><i class="fas fa-warehouse" style="font-size:2rem;margin-bottom:0.8rem;display:block"></i>Aucun depot enregistré</div>';
+    return;
+  }
+
+  el.innerHTML = depots.map(d => {
+    const geoIcon = d.geocode_status === 'ok' ? 'fa-check-circle' : d.geocode_status === 'echec' ? 'fa-exclamation-triangle' : 'fa-question-circle';
+    const geoColor = d.geocode_status === 'ok' ? '#10b981' : d.geocode_status === 'echec' ? '#f59e0b' : '#6b7280';
+    const geoTitle = d.geocode_status === 'ok' ? `Geocode: ${d.lat?.toFixed(4)}, ${d.lon?.toFixed(4)}` : d.geocode_status === 'echec' ? 'Geocodage échoué' : 'Non geocode';
+    const primaryBadge = d.is_primary ? '<span style="background:#10b981;color:#fff;font-size:0.65rem;padding:2px 6px;border-radius:4px;margin-left:6px">Principal</span>' : `<button onclick="setDepotPrimary(${d.id})" style="background:none;border:1px solid var(--brd);color:var(--muted);font-size:0.65rem;padding:2px 6px;border-radius:4px;margin-left:6px;cursor:pointer" title="Definir comêmeprincipal">Definir principal</button>`;
+    return `
+      <div class="tech-card">
+        <button class="tech-del" onclick="deleteDepotParam(${d.id})" title="Supprimer"><i class="fas fa-times"></i></button>
+        <div class="tech-top">
+          <div class="tech-avatar" style="background:#3b82f6">
+            <i class="fas fa-warehouse"></i>
+          </div>
+          <div>
+            <div class="tech-name">${_esc(d.name)} ${primaryBadge}</div>
+            <div class="tech-addr">
+              <i class="fas fa-map-marker-alt" style="margin-right:4px"></i>${_esc([d.address, d.ville].filter(Boolean).join(', ') || 'Adresse non renseignée')}
+              <i class="fas ${geoIcon}" style="margin-left:6px;color:${geoColor};font-size:0.75rem" title="${geoTitle}"></i>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function syncDepotsToUpload() {
+  // Met a jour la liste des depots dans la section upload
+  const list = document.getElementById('depot-list');
+  if (!list) return;
+  if (!depots.length) return; // garder la saisie manuelle si pas de depots enregistrés
+
+  list.innerHTML = depots.map((d, i) => `
+    <div class="depot-row">
+      <input type="text" value="${_esc(d.name)}" class="depot-input" readonly style="background:var(--bg);cursor:default">
+      ${d.is_primary ? '<span class="depot-primary"><i class="fas fa-star"></i> Principal</span>' : ''}
+    </div>
+  `).join('');
+
+  // Synchroniser le hidden input avec le depot principal
+  const primary = depots.find(d => d.is_primary);
+  if (primary) {
+    document.getElementById('upload-depot').value = primary.name;
+  }
+}
+
+// ============ LOCK / DELETE / RE-OPTIMIZE ============
+function toggleLockTour(tourNum) {
+  if (lockedTours.has(tourNum)) lockedTours.delete(tourNum);
+  else lockedTours.add(tourNum);
+  renderToursList(editedTours || currentResult.tours);
+}
+
+function deleteTour(tourIdx) {
+  const tours = editedTours || JSON.parse(JSON.stringify(currentResult.tours));
+  if (tours.length <= 1) { showAlert('Impossible de supprimer la dernière tournée', 'warn'); return; }
+  const removed = tours.splice(tourIdx, 1);
+  lockedTours.delete(removed[0]?.tour_num);
+  editedTours = tours;
+  // modifications tracked for re-optimize
+  renderToursList(editedTours);
+  showAlert('Tournee supprimée', 'ok');
+}
+
+function deleteStop(tourIdx, stopIdx) {
+  const tours = editedTours || JSON.parse(JSON.stringify(currentResult.tours));
+  const tour = tours[tourIdx];
+  if (!tour || tour.stops.length <= 1) { showAlert('Une tournée doit avoir au moins 1 site', 'warn'); return; }
+  tour.stops.splice(stopIdx, 1);
+  editedTours = tours;
+  // modifications tracked for re-optimize
+  renderToursList(editedTours);
+  showAlert('Site supprimé', 'ok');
+}
+
+async function reOptimize() {
+  if (!currentSessionId || !geocodeResults) {
+    showAlert('Aucune session active', 'err'); return;
+  }
+
+  const tours = editedTours || currentResult.tours;
+  const profil = document.getElementById('upload-profil').value;
+
+  // Une tournée est "figée" si elle est verrouillée OU modifiée par déplacement
+  const isFrozen = t => lockedTours.has(t.tour_num) || modifiedTours.has(t.tour_num);
+  const frozenTours = tours.filter(isFrozen);
+  const freeTours = tours.filter(t => !isFrozen(t));
+  const sitesToReoptimize = [];
+  freeTours.forEach(t => t.stops.forEach(s => sitesToReoptimize.push(s)));
+
+  if (!sitesToReoptimize.length && frozenTours.length === tours.length) {
+    // Tout est figé → juste recalculer les distances des tournées modifiées
+    showOverlay('Recalcul en cours...', 'Mise à jour des distances des tournées modifiées');
+    updateProgress(10);
+
+    const updated = [];
+    for (let i = 0; i < tours.length; i++) {
+      updateProgress(10 + (i / tours.length) * 80);
+      try {
+        const resp = await fetch('/api/recalculate-tour', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({session_id: currentSessionId, tour: tours[i], profil})
+        });
+        const data = await resp.json();
+        updated.push(data.success ? data.tour : tours[i]);
+      } catch (e) { updated.push(tours[i]); }
+    }
+
+    editedTours = updated;
+    if (currentResult) currentResult.tours = updated;
+
+    const totalKm = updated.reduce((s, t) => s + (t.total_distance_km || 0), 0);
+    const totalH = updated.reduce((s, t) => s + (t.total_time_hours || 0), 0);
+    const totalVisits = updated.reduce((s, t) => s + t.stops.length, 0);
+    currentResult.stats = {total_tours: updated.length, total_visits: totalVisits, total_distance_km: totalKm.toFixed(1), total_time_hours: totalH.toFixed(1)};
+
+    displayResults(currentResult);
+    if (map) drawMap(currentResult);
+    updateProgress(100); hideOverlay();
+    modifiedTours = new Set();
+    showAlert('Recalcul terminé !', 'ok');
+    return;
+  }
+
+  // Mix : tournées figées (recalcul distances) + sites libres (VRP)
+  // D'abord recalculer les tournées figées modifiées
+  showOverlay('Re-optimisation en cours...', 'Recalcul des tournées verrouillées/modifiées...');
+  updateProgress(5);
+
+  const recalcedFrozen = [];
+  for (let i = 0; i < frozenTours.length; i++) {
+    updateProgress(5 + (i / Math.max(frozenTours.length, 1)) * 20);
+    try {
+      const resp = await fetch('/api/recalculate-tour', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({session_id: currentSessionId, tour: frozenTours[i], profil})
+      });
+      const data = await resp.json();
+      recalcedFrozen.push(data.success ? data.tour : frozenTours[i]);
+    } catch (e) { recalcedFrozen.push(frozenTours[i]); }
+  }
+
+  // Puis envoyer les sites libres au VRP
+  updateProgress(30);
+  updateOverlayStatus('Optimisation des tournées libres...');
+
+  const pid = _genProgressId();
+  const params = {
+    session_id:     currentSessionId,
+    progress_id:    pid,
+    depot_site:     document.getElementById('upload-depot').value.trim(),
+    profil:         profil,
+    max_tour_hours: parseFloat(document.getElementById('opt-maxh').value) || 0,
+    solver_time:    parseInt(document.getElementById('opt-time').value),
+    split_size:     Math.max(2, parseInt(document.getElementById('opt-split').value) || 2),
+    split_mode:     splitMode,
+    use_ai:         document.getElementById('opt-useai').value === 'true',
+    locked_tours:   recalcedFrozen.map(t => ({ tour_num: t.tour_num, stops: t.stops, total_distance_km: t.total_distance_km, total_time_hours: t.total_time_hours, travel_time_hours: t.travel_time_hours, visit_time_hours: t.visit_time_hours, route_coords: t.route_coords })),
+    sites_to_optimize: sitesToReoptimize
+  };
+
+  openProgressStream(pid);
+
+  try {
+    const resp = await fetch('/api/re-optimize', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(params)
+    });
+    const data = await resp.json();
+    closeProgressStream();
+    updateProgress(100);
+    hideOverlay();
+
+    if (!data.success) { showAlert('Erreur: ' + (data.error || 'Erreur inconnue'), 'err'); return; }
+
+    currentResult = data;
+    editedTours = JSON.parse(JSON.stringify(data.tours));
+    lockedTours = new Set();
+    modifiedTours = new Set();
+    displayResults(data);
+    displayAIAnalysis(data.ai_analysis);
+    showAlert('Re-optimisation terminée !', 'ok');
+  } catch (e) {
+    closeProgressStream(); hideOverlay();
+    showAlert('Erreur: ' + e.message, 'err');
+  }
+}
+
+// ============ IMPORT TOURS EXCEL ============
+async function importToursExcel() {
+  const file = document.getElementById('import-tours-file').files[0];
+  if (!file) return;
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  showOverlay('Import en cours...', 'Lecture du fichier de tournées');
+  try {
+    const resp = await fetch('/api/import-tours', { method: 'POST', body: fd });
+    const data = await resp.json();
+    hideOverlay();
+
+    if (!data.success) { showAlert('Erreur import: ' + data.error, 'err', 'upload-alerts'); return; }
+
+    currentResult = data;
+    currentSessionId = data.session_id || null;
+    editedTours = JSON.parse(JSON.stringify(data.tours));
+    lockedTours = new Set();
+    modifiedTours = new Set();
+
+    displayResults(data);
+    if (data.ai_analysis) displayAIAnalysis(data.ai_analysis);
+    showSection('results');
+    updateSteps(4);
+    showAlert('Tournees importees avec succes !', 'ok');
+  } catch (e) {
+    hideOverlay();
+    showAlert('Erreur: ' + e.message, 'err', 'upload-alerts');
+  }
+}
+
+</script>
+</body>
+</html>
